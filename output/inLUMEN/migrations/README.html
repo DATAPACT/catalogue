@@ -1,0 +1,92 @@
+<h1 dir="auto">Migrations</h1>
+<p dir="auto">This folder has two kinds of notes: the PostgreSQL schema version (this page)<br>
+and the upgrade notes for exported formats<br>
+(<a href="artifact-contract-v2-to-v3.md">artifact contract v2 to v3</a>,<br>
+<a href="artifact-contract-v3-to-v4.md">v3 to v4</a>).</p>
+<h2 dir="auto">PostgreSQL schema version</h2>
+<p dir="auto">The backend database records its schema version in the table<br>
+<code class="notranslate">schema_version</code>, with one row per applied step (<code class="notranslate">version</code>, <code class="notranslate">description</code>,<br>
+<code class="notranslate">applied_at</code>). The current version is the highest <code class="notranslate">version</code>.</p>
+<p dir="auto">The steps are in <code class="notranslate">backend/schema_migrations.py</code>, in the tuple <code class="notranslate">STEPS</code>.<br>
+<code class="notranslate">backend/migrate.py</code> applies the missing ones. Production runs it once per<br>
+deployment as the <code class="notranslate">migrate</code> service, before the backend starts. A run:</p>
+<ol dir="auto">
+<li>opens one transaction, sets <code class="notranslate">lock_timeout</code> to 60 seconds and takes a<br>
+PostgreSQL advisory lock, so a second run at the same time waits;</li>
+<li>creates <code class="notranslate">schema_version</code> if it does not exist;</li>
+<li>applies each step whose number is higher than the recorded version, and<br>
+inserts its row;</li>
+<li>commits. If a step fails, nothing of the run is kept.</li>
+</ol>
+<p dir="auto">A second run finds nothing to do.</p>
+<p dir="auto">If a lock is not granted within 60 seconds (the advisory lock, or a table<br>
+lock that a step needs while an old container still has a transaction open),<br>
+the run stops, changes nothing and exits with code 1. The backend does not<br>
+start, and <code class="notranslate">scripts/deploy_vm.sh</code> rolls back to the previous release.</p>
+<p dir="auto">If the database has a higher version than the code knows, the run prints a<br>
+warning, applies nothing and exits with code 0. This happens when<br>
+<code class="notranslate">scripts/deploy_vm.sh</code> rolls back after a failed health check: it starts the<br>
+previous images again, including their <code class="notranslate">migrate</code>, and the backend waits for<br>
+<code class="notranslate">migrate</code> to succeed. The older release works on the newer database because<br>
+of the rule below.</p>
+<h2 dir="auto">The rule for 1.x</h2>
+<p dir="auto">Within 1.x, every step only adds, so code of an earlier 1.x release keeps<br>
+working on the newer schema:</p>
+<ul dir="auto">
+<li>allowed: a new table, a new index, a new column that is nullable or has a<br>
+default, a new constraint that existing data and older code both satisfy;</li>
+<li>not allowed: dropping or renaming a table or column, changing a column type,<br>
+making a column <code class="notranslate">NOT NULL</code> without a default, a constraint that older code<br>
+can violate, or rewriting data that older code reads.</li>
+</ul>
+<p dir="auto">A step that is not additive needs a major version (2.0) and a different<br>
+procedure: announced downtime, a backup before the step, and no automatic<br>
+rollback to images of the previous major version.</p>
+<p dir="auto">Step 1 is the schema as created by inLUMEN 1.0.0 (18 tables). Its statements<br>
+are a frozen copy of the stores' bootstraps and all use <code class="notranslate">IF NOT EXISTS</code>. A<br>
+database created by Beta 6 or by 1.0.0 already holds these tables, so step 1<br>
+only adds the row in <code class="notranslate">schema_version</code> and changes no table and no data. The<br>
+stores still create their tables on first use, so the application works when<br>
+<code class="notranslate">migrate.py</code> did not run.</p>
+<p dir="auto">The runner and codegen services own six tables in the same database<br>
+(<code class="notranslate">pipeline_runs</code>, <code class="notranslate">pipeline_runs_deleted</code>, <code class="notranslate">pipeline_generation_jobs</code>,<br>
+<code class="notranslate">pipeline_generation_jobs_deleted</code>, <code class="notranslate">deployment_executions</code>,<br>
+<code class="notranslate">worker_leases</code>). They create them at start, and the version does not cover<br>
+them yet. A change to one of these tables needs a step here as well.</p>
+<h2 dir="auto">How to add a step</h2>
+<ol dir="auto">
+<li>
+<p dir="auto">Append a <code class="notranslate">Step(&lt;next number&gt;, "&lt;what it does&gt;", &lt;function&gt;)</code> to <code class="notranslate">STEPS</code>.<br>
+Never edit, renumber or remove a step that a release has shipped.</p>
+</li>
+<li>
+<p dir="auto">The function receives the open connection. Use plain SQL with<br>
+<code class="notranslate">sqlalchemy.text</code>. Write it so that it works on every database at the<br>
+previous version, including one with data. Do not commit or roll back in<br>
+the function.<br>
+Every step must be idempotent (<code class="notranslate">CREATE TABLE IF NOT EXISTS</code>,<br>
+<code class="notranslate">ADD COLUMN IF NOT EXISTS</code>, <code class="notranslate">CREATE INDEX IF NOT EXISTS</code>): the store's<br>
+first-use creation (step 3) may already have made the change before<br>
+<code class="notranslate">migrate.py</code> runs, for example when the backend started without it.<br>
+Every step must also follow the rule for 1.x above.</p>
+</li>
+<li>
+<p dir="auto">Change the store's own bootstrap the same way, so that a new database<br>
+created on first use gets the same schema. The test<br>
+<code class="notranslate">test_store_bootstraps_create_the_same_schema_as_the_migration</code> compares<br>
+the two.</p>
+</li>
+<li>
+<p dir="auto">Run the upgrade test against a disposable PostgreSQL:</p>
+<div class="highlight highlight-source-shell" dir="auto"><pre class="notranslate"><span class="pl-c1">cd</span> backend
+TEST_POSTGRES_URL=postgresql://postgres:<span class="pl-k">&lt;</span>password<span class="pl-k">&gt;</span>@localhost:<span class="pl-k">&lt;</span>port<span class="pl-k">&gt;</span>/postgres \
+  python -m unittest tests/test_schema_upgrade_integration.py</pre></div>
+<p dir="auto">It builds a database from the frozen Beta 6 schema<br>
+(<code class="notranslate">backend/tests/fixtures/schema/beta6_schema.sql</code>), applies all steps and<br>
+compares the result with a new database. Do not change that fixture; add a<br>
+fixture for a later release only if a step needs it.</p>
+</li>
+<li>
+<p dir="auto">Describe in the release notes what the step does to an existing database.</p>
+</li>
+</ol>

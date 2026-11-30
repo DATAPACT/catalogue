@@ -1,0 +1,91 @@
+<h1 dir="auto">Release records</h1>
+<p dir="auto">The plans, release notes and verification records of each release.<br>
+These pages describe a release at the time it was made; they are not kept up<br>
+to date. The guides for the current version are listed in the<br>
+<a href="../index.md">documentation index</a>.</p>
+<h2 dir="auto">Layout</h2>
+<p dir="auto">One folder per release, named after the version (<code class="notranslate">beta2</code> to <code class="notranslate">beta6</code>, then<br>
+the tag from <code class="notranslate">v1.0.0-rc.1</code> on: <code class="notranslate">v1.0.0-rc.1</code>, <code class="notranslate">v1.0.0</code>). A<br>
+folder holds only the pages that exist for that release:</p>
+<markdown-accessiblity-table><table role="table">
+<thead>
+<tr>
+<th>File</th>
+<th>Content</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code class="notranslate">plan.md</code></td>
+<td>The release plan: scope, gates and their state</td>
+</tr>
+<tr>
+<td><code class="notranslate">release-notes.md</code></td>
+<td>The text published with the GitHub release</td>
+</tr>
+<tr>
+<td><code class="notranslate">verification.md</code></td>
+<td>The checks run on the release candidate and their results</td>
+</tr>
+<tr>
+<td><code class="notranslate">compatibility.md</code></td>
+<td>What was checked about data from the previous release</td>
+</tr>
+<tr>
+<td>other <code class="notranslate">*.md</code></td>
+<td>Further verification records of that release</td>
+</tr>
+<tr>
+<td><code class="notranslate">evidence/&lt;version&gt;-&lt;topic-or-date&gt;/</code></td>
+<td>Machine-readable output of the checks, linked from the records</td>
+</tr>
+</tbody>
+</table></markdown-accessiblity-table>
+<p dir="auto">The evidence folders keep the names they had before they were moved here<br>
+(for example <code class="notranslate">evidence/beta6-2026-11-26/</code>), so that the paths written in the<br>
+records and in the evidence files stay easy to find.</p>
+<p dir="auto">The plan for the release after Beta 6, <a href="../release-plan.md">release-plan.md</a>,<br>
+is still in <code class="notranslate">docs/</code>, together with the<br>
+<a href="../stable-release-plan.md">plan for the first stable release</a>. Both may move<br>
+here later.</p>
+<h2 dir="auto">Releases</h2>
+<markdown-accessiblity-table><table role="table">
+<thead>
+<tr>
+<th>Release</th>
+<th>Records</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1.0.0 (<code class="notranslate">v1.0.0</code>, 2026-11-29), the current release</td>
+<td><a href="v1.0.0/release-notes.md">Release notes</a>, <a href="v1.0.0/compatibility.md">compatibility statement</a>; the checks were made on the release candidate, see its verification record</td>
+</tr>
+<tr>
+<td>1.0.0 release candidate 1 (<code class="notranslate">v1.0.0-rc.1</code>, tagged on 2026-11-29)</td>
+<td><a href="v1.0.0-rc.1/release-notes.md">Release notes</a>, <a href="v1.0.0-rc.1/compatibility.md">compatibility statement</a>, <a href="v1.0.0-rc.1/verification.md">verification</a></td>
+</tr>
+<tr>
+<td>1.0.0 Beta 6</td>
+<td><a href="beta6/plan.md">Plan</a>, <a href="beta6/release-notes.md">release notes</a>, <a href="beta6/verification.md">verification</a>, <a href="beta6/compatibility.md">compatibility statement</a></td>
+</tr>
+<tr>
+<td>1.0.0 Beta 5</td>
+<td><a href="beta5/plan.md">Plan</a>, <a href="beta5/release-notes.md">release notes</a>, <a href="beta5/verification.md">verification</a></td>
+</tr>
+<tr>
+<td>1.0.0 Beta 4</td>
+<td><a href="beta4/release-notes.md">Release notes</a>, <a href="beta4/verification.md">verification</a></td>
+</tr>
+<tr>
+<td>1.0.0 Beta 3</td>
+<td><a href="beta3/plan.md">Plan and issue review</a>, <a href="beta3/release-notes.md">release notes</a>, <a href="beta3/compatibility.md">compatibility and data preservation</a>, <a href="beta3/auth-recovery.md">identity isolation and recovery</a>, <a href="beta3/generation-lifecycle.md">generation and execution lifecycle</a>, <a href="beta3/local-walkthrough.md">local installation walkthrough</a>, <a href="beta3/source-package.md">source package</a></td>
+</tr>
+<tr>
+<td>1.0.0 Beta 2</td>
+<td><a href="beta2/release-notes.md">Release notes</a></td>
+</tr>
+</tbody>
+</table></markdown-accessiblity-table>
+<p dir="auto">Beta 1 has no record in the repository; its notes are on the<br>
+<a href="https://github.com/DATAPACT/inLUMEN/releases/tag/v1.0.0-beta.1">GitHub release page</a>.</p>

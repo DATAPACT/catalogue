@@ -4,10 +4,13 @@
     <img src="./images/download.png" alt="SintefLOGO" style="max-width: 100%;">
   </a>
 </div>
+<p dir="auto">This page is the long project description. The short entry page, with a<br>
+screenshot of the editor and the three ways to start, is the<br>
+<a href="../README.md">README at the repository root</a>.</p>
 <h2 dir="auto"><strong>General Description</strong></h2>
-<p dir="auto"><strong>inLUMEN</strong> is a DATAPACT tool that evolves traditional AI/ML/data pipeline design tools into AI agent-driven co-design environments. The story begins with simple visions (or intents) and context provided by the user.</p>
+<p dir="auto"><strong>inLUMEN</strong> is a DATAPACT tool for designing AI, machine learning and data pipelines together with AI agents. The user starts from an intent and a context.</p>
 <p dir="auto">In DATAPACT, the <strong>intent</strong> translates to the pipeline goal: both in terms of structure, use and compliance goals. The <strong>context</strong> is the input data, code snippets, artifacts, constraints/rules/requirements, and resources.</p>
-<p dir="auto">The user remains in control of the design, however supported by dedidated agents whose role is to make these visions come to life. inLUMEN materializes their intents by generating the pipeline steps as a directed graph, and gives recommandations on compliance-strengthening design choices.</p>
+<p dir="auto">The user stays in control of the design; agents help turn the intent into a pipeline. inLUMEN draws the pipeline steps as a directed graph and suggests design choices that help compliance.</p>
 <p dir="auto">Additionally, it generates deployment artifacts such as containers and workflow blueprints for external execution targets. Saved pipelines can be tested through durable background Dagster execution directly from the Run workspace, and the exact tested snapshot remains available as a downloadable Dagster bundle. Provenance is given via tracking reports on decisions taken by the user and agents during design and execution.</p>
 <h2 dir="auto"><strong>Related Compliance aspects</strong></h2>
 <ul dir="auto">
@@ -16,10 +19,10 @@
 </ul>
 <h2 dir="auto"><strong>Main Goal/Functionalities</strong></h2>
 <ul dir="auto">
-<li>Co-design Intelligent Pipeline Design Editor (GUI with chat dialog window)</li>
+<li>Pipeline design editor with a chat window, where the user and the agents design together</li>
 <li>Deployment Artifact Generation (Dockerfiles, YAML)</li>
 <li>Durable background pipeline testing through Dagster</li>
-<li>Agentic AI Backend (agents assist with compliance-strenghtening design refinements)</li>
+<li>Agents in the backend that suggest design changes that help compliance</li>
 </ul>
 <h2 dir="auto"><strong>Pipeline component model</strong></h2>
 <p dir="auto">The graph has exactly five structural node kinds. This small set is intended to<br>
@@ -100,13 +103,16 @@ so existing saved graphs remain loadable.</p>
 implementation metadata, parameters, explicit ports, and project-file references;<br>
 edges identify both endpoint nodes and port IDs. This JSON contract drives version<br>
 storage, project import/export, agent context, and deployment generation. Executable<br>
-bundles add an engine-neutral <code class="notranslate">inlumen.run-spec@3</code>; the Dagster project (including<br>
+bundles add an engine-neutral <code class="notranslate">inlumen.run-spec@4</code>; the Dagster project (including<br>
 Docker Compose) and optional Argo Workflow are adapters derived from that contract.<br>
 YAML is not an internal representation and the canvas deliberately accepts<br>
 JSON project imports only; generated YAML remains export-only.</p>
-<p dir="auto">The current flat runtime schemas are published in<br>
-<a href="../contracts/v3/README.md"><code class="notranslate">contracts/v3</code></a>; legacy schemas remain available in<br>
-<a href="../contracts/v2/README.md"><code class="notranslate">contracts/v2</code></a>. The architecture, format choices,<br>
+<p dir="auto">The schemas of the current artifact contract, run spec and deployment bundle<br>
+are published in <a href="../contracts/v4/README.md"><code class="notranslate">contracts/v4</code></a>; earlier versions<br>
+remain available in <a href="../contracts/v3/README.md"><code class="notranslate">contracts/v3</code></a> and<br>
+<a href="../contracts/v2/README.md"><code class="notranslate">contracts/v2</code></a>. The Project JSON schema<br>
+(<code class="notranslate">inlumen.project@2</code>) is only in <code class="notranslate">contracts/v2</code>. The<br>
+<a href="./reference/formats.md">format reference</a> lists every format and its version. The architecture, format choices,<br>
 compatibility rules, and current-surface inventory are recorded in <a href="./adr/0001-export-output-contracts.md">ADR<br>
 0001</a>.</p>
 <h3 dir="auto">Plugins (third-party tools)</h3>
@@ -126,10 +132,8 @@ local demo.</p>
 <p dir="auto">The current deployment uses a gateway architecture. Frontend and CLI/API clients call only the backend gateway API. The backend owns access to Neo4j and MinIO, brokers code generation and deployment validation through one private codegen service, and submits durable background lifecycle jobs to a private runner service. Configured OpenRouter, Ollama Cloud, or custom OpenAI-compatible LLM providers remain external services reached through the backend/codegen boundary.</p>
 <p dir="auto"><a target="_blank" rel="noopener noreferrer" href="./images/current-architecture.png"><img src="./images/current-architecture.png" alt="Current inLUMEN Architecture" style="max-width: 100%;"></a></p>
 <h2 dir="auto"><strong>Component Definition</strong></h2>
-<p dir="auto">inLUMEN's core functionality is provided by LLM-powered agents that serve as helpful assistants in pipeline design, translating high-level business-level intents to pure AI/data pipeline design choices. inLUMEN agents reason on user intents and context, draw pipeline steps, and give recommandations according to compliance insights provided by the user or via tool integrations. They can also support deployment artitfact generation, making pipelines deployable. The chat dialog window enables human-machine interactions to co-design pipelines. inLUMEN integrates with external DATAPACT tools through public workflow and artifact APIs.</p>
+<p dir="auto">inLUMEN's core functions are provided by agents that use language models to help with pipeline design, translating high-level business-level intents to pure AI/data pipeline design choices. inLUMEN agents reason on user intents and context, draw pipeline steps, and give recommendations according to compliance information provided by the user or via tool integrations. They can also help generate deployment artifacts, making pipelines deployable. The chat dialog window enables human-machine interactions to co-design pipelines. inLUMEN integrates with external DATAPACT tools through public workflow and artifact APIs.</p>
 <p dir="auto"><a target="_blank" rel="noopener noreferrer" href="./images/conceptual_diagram_datapact_lumen.png"><img src="./images/conceptual_diagram_datapact_lumen.png" alt="inLUMEN Architecture" style="max-width: 100%;"></a></p>
-<h2 dir="auto"><strong>Screenshots</strong></h2>
-<p dir="auto"><a target="_blank" rel="noopener noreferrer" href="./images/inlumen-editor.jpg"><img src="./images/inlumen-editor.jpg" alt="inLUMEN pipeline editor" style="max-width: 100%;"></a></p>
 <h2 dir="auto"><strong>Commercial Information</strong></h2>
 <markdown-accessiblity-table><table role="table">
 <thead>
@@ -199,7 +203,7 @@ local demo.</p>
 <h2 dir="auto"><strong>Development and test suite</strong></h2>
 <p dir="auto">The frontend uses Tailwind CSS 4 through <code class="notranslate">@tailwindcss/postcss</code>, with theme<br>
 configuration in <code class="notranslate">frontend/src/index.css</code>. It requires Safari 16.4+, Chrome<br>
-111+, or Firefox 128+; use an up-to-date browser for evaluation sessions.</p>
+111+, or Firefox 128+; use an up-to-date browser.</p>
 <p dir="auto">The consolidated regression suite covers backend units and gateway APIs,<br>
 deployment bundle validation, frontend graph and configuration behavior,<br>
 runner lifecycle and artifact handling, frontend lint/type/build checks, and both<br>
@@ -221,16 +225,19 @@ requests through GitHub Actions.</p>
 <h2 dir="auto"><strong>How To Install</strong></h2>
 <p dir="auto">Tool is provided as a service.</p>
 <h3 dir="auto">Detailed steps</h3>
-<p dir="auto">Software Requirements:</p>
+<p dir="auto">Software requirements:</p>
 <ol dir="auto">
-<li><a href="https://www.docker.com/%20products/docker-desktop/" rel="nofollow">Docker Desktop</a> installed.</li>
-<li>Node.js &amp; npm installed - <a href="https://github.com/nvm-sh/nvm#installing-and-updating">install with nvm</a></li>
+<li>Docker with Docker Compose, for example <a href="https://www.docker.com/products/docker-desktop/" rel="nofollow">Docker Desktop</a>.</li>
+<li>Node.js and npm are needed only to run the frontend tests or the frontend<br>
+outside Docker; the Compose stack builds the frontend in a container.</li>
 </ol>
-<p dir="auto">The custom version for DATAPACT is still under development. To try the current prerelease, follow the installation steps below:</p>
+<p dir="auto">The full list, with the versions that were checked, is in<br>
+<a href="./requirements.md">requirements</a>.</p>
+<p dir="auto">To install inLUMEN on one computer, follow the steps below. For a first run with a supplied example and no LLM key, the <a href="prototype-quickstart.md">deterministic walkthrough</a> gives the same steps as commands to copy.</p>
 <p dir="auto">Step 1: Clone this repository on your computer.</p>
 <p dir="auto">Step 2: Navigate to the cloned project directory.</p>
-<p dir="auto">Step 3: For local development, copy <code class="notranslate">.env.example</code> to <code class="notranslate">.env</code> and replace the service token placeholders. <code class="notranslate">AUTH_ENABLED=false</code> gives the browser one shared local workspace. For production, use <code class="notranslate">.env.production.example</code> and the separate <a href="production-multi-user.md">multi-user deployment guide</a>; production requires Keycloak and PostgreSQL.</p>
-<p dir="auto">The Docker setup derives frontend API URLs, Neo4J URI, and MinIO endpoint from the Compose service names, ports, and credential values, so you do not need separate <code class="notranslate">NEO4J_URI</code>, <code class="notranslate">MINIO_ENDPOINT</code>, or <code class="notranslate">VITE_*_API_URL</code> entries for normal local use. The backend sends permissive CORS headers by default.</p>
+<p dir="auto">Step 3: For local development, copy <code class="notranslate">.env.example</code> to <code class="notranslate">.env</code> and replace the service token placeholders. Also set <code class="notranslate">INLUMEN_API_PUBLIC_URL=http://localhost:5000</code>: the value in <code class="notranslate">.env.example</code> (<code class="notranslate">https://api.inlumen.example.com</code>) is a placeholder, and the browser cannot reach the backend with it. <code class="notranslate">AUTH_ENABLED=false</code> gives the browser one shared local workspace. For production, use <code class="notranslate">.env.production.example</code> and the separate <a href="production-multi-user.md">multi-user deployment guide</a>; production requires Keycloak and PostgreSQL.</p>
+<p dir="auto">The Docker setup derives frontend API URLs, Neo4J URI, and MinIO endpoint from the Compose service names, ports, and credential values, so you do not need separate <code class="notranslate">NEO4J_URI</code>, <code class="notranslate">MINIO_ENDPOINT</code>, or <code class="notranslate">VITE_*_API_URL</code> entries for normal local use. The development Compose file allows every browser origin (<code class="notranslate">CORS_ALLOWED_ORIGINS</code> defaults to <code class="notranslate">*</code>). With <code class="notranslate">AUTH_ENABLED=true</code> the backend refuses to start when <code class="notranslate">CORS_ALLOWED_ORIGINS</code> is empty; the production Compose file sets it to <code class="notranslate">INLUMEN_PUBLIC_URL</code>.</p>
 <p dir="auto">The sample contains the public backend URL and API tokens, with Keycloak configuration ready as a commented optional block. Shared frontend/backend ports and development-only inspection ports are also included as commented overrides. Compose provides their defaults together with memory, Neo4J and MinIO credentials, internal service URLs, storage paths, timeouts, and development watchers.</p>
 <p dir="auto">The browser uses <code class="notranslate">INLUMEN_API_PUBLIC_URL</code>. The backend reaches codegen privately as <code class="notranslate">http://codegen:8010</code> and the runner as <code class="notranslate">http://runner:8020</code>, including when the Compose project runs on a VM behind Cloudflare; the frontend never calls either private service directly.</p>
 <p dir="auto">Set <code class="notranslate">AUTH_ENABLED=false</code> only for a local shared workspace; set it <code class="notranslate">true</code> for Keycloak.<br>
@@ -255,7 +262,7 @@ the <a href="production-multi-user.md#auth-mode-changes">auth-mode transition gu
   -H "Origin: https://inlumen.example.com" \
   -H "Access-Control-Request-Method: GET"
 </code></pre>
-<p dir="auto">The response should include <code class="notranslate">Access-Control-Allow-Origin: *</code>.</p>
+<p dir="auto">With the development defaults the response includes <code class="notranslate">Access-Control-Allow-Origin: *</code>; with a list of origins it repeats the request origin when that origin is in the list.</p>
 <p dir="auto">Step 5: Wait for the stack to finish starting. The root compose file now:</p>
 <ul dir="auto">
 <li>starts Neo4J, MinIO, codegen, the background runner, the backend gateway, and the frontend together</li>
@@ -263,9 +270,9 @@ the <a href="production-multi-user.md#auth-mode-changes">auth-mode transition gu
 <li>mounts the frontend and backend source folders for development</li>
 <li>keeps graph and object storage logic inside the backend gateway instead of exposing adapter services</li>
 <li>connects the LLM agents to the OpenAI-compatible endpoint selected in the UI</li>
-<li>is set up to behave consistently on macOS and Windows through Docker Desktop</li>
+<li>was checked on macOS ARM64 with Docker Desktop for Beta 3 to Beta 6 and for the release candidate of 1.0.0 (see the release records); Linux is used by the reference deployment; Windows was not checked</li>
 </ul>
-<p dir="auto">Step 6: Configure an LLM provider from the UI only if you use the Chat workspace. Code generation and deployment export do not use that provider, model, or API key.</p>
+<p dir="auto">Step 6: Configure an LLM provider in <strong>Settings</strong> if you use the chat or code generation: the design model is used by the chat, the code model by code generation. Exporting a bundle from code that is already attached uses no model. In production an administrator can provide a shared model instead.</p>
 <h3 dir="auto">Code generation service</h3>
 <p dir="auto">Code generation is included in this repository under <code class="notranslate">codegen/</code> and starts as<br>
 a private service with the root Compose stack. The browser never calls it<br>
@@ -308,11 +315,11 @@ recovery, backups, and the boundaries of the current implementation.</p>
 <li>keep Git line endings as checked in; the repo now enforces LF for container-executed files</li>
 </ul>
 <p dir="auto">Note: building the containers may take around 5 minutes, please wait until Neo4J is fully started.</p>
-<p dir="auto">Note: Once the installation is complete in dev mode, the local endpoints are localhost:8080 (frontend), localhost:5000 (inLUMEN backend gateway API), localhost:7474/7687 (Neo4J), and localhost:9000/9099 (MinIO). In production compose mode, only the frontend and backend gateway are exposed; Neo4J and MinIO stay private on the Compose network.</p>
+<p dir="auto">Note: Once the installation is complete in dev mode, the local endpoints are localhost:8080 (frontend), localhost:5000 (inLUMEN backend gateway API), localhost:7474/7687 (Neo4J), and localhost:9000/9099 (MinIO). The production Compose file publishes no host port: the frontend and the backend gateway are reachable only on the Compose network (through Cloudflare Tunnel), and Neo4J and MinIO stay private.</p>
 <p dir="auto">Note: To log into MinIO, use the configured root credentials from <code class="notranslate">.env</code>. For security reasons, change these values before using the stack outside local development.</p>
 <h2 dir="auto"><strong>How To Use</strong></h2>
 <p dir="auto">For a supplied-code example that needs no LLM key, follow the<br>
-<a href="prototype-quickstart.md">deterministic prototype walkthrough</a>.</p>
+<a href="prototype-quickstart.md">deterministic walkthrough</a>.</p>
 <p dir="auto">To open the editor, go to <code class="notranslate">http://localhost:8080</code> by default, or the custom value you configured in <code class="notranslate">FRONTEND_PORT</code>. This will open the dashboard.</p>
 <p dir="auto">The frontend talks only to the inLUMEN backend gateway API on <code class="notranslate">INLUMEN_API_PORT</code>. That gateway owns graph and file orchestration through internal backend modules and keeps Neo4J and MinIO implementation details out of the browser and CLI contract. The frontend and CLI should use only <code class="notranslate">INLUMEN_API_PORT</code>.<br>
 LLM configuration metadata is saved through the gateway by default (<code class="notranslate">VITE_ENABLE_REMOTE_CHATBOT_CONFIG_SYNC=true</code>). Provider API keys are encrypted separately by the gateway and are never returned to the browser; only an indicator that a key exists is returned.</p>
@@ -354,9 +361,10 @@ Clearly malformed or placeholder inputs<br>
 (for example a text placeholder renamed to <code class="notranslate">.wav</code>) are rejected before a bundle<br>
 is generated.</p>
 <p dir="auto">Node scripts must be finite, non-interactive batch programs. The generated<br>
-Dagster runtime disables keyboard input and stops a node after 300 seconds by<br>
-default instead of leaving a run stuck indefinitely. Set<br>
-<code class="notranslate">INLUMEN_NODE_TIMEOUT_SECONDS</code> when starting the bundle to change that limit.</p>
+Dagster runtime sets no time limit per node. A run started from the Run tab is<br>
+stopped when the whole run takes longer than <code class="notranslate">RUNNER_DAGSTER_TIMEOUT_SECONDS</code><br>
+(default 1800 seconds, set in <code class="notranslate">.env</code>). A downloaded bundle started with<br>
+<code class="notranslate">docker compose up</code> has no time limit.</p>
 <p dir="auto">For registry-reviewed heavyweight models, exported Dagster bundles generate a<br>
 separate model-prefetch service. It acquires the pinned revision before the code<br>
 service starts, records a SHA-256 manifest in a persistent Docker volume, and<br>
@@ -390,7 +398,7 @@ bounded by host capacity, reserves room for inLUMEN and the operating system,<br
 and is admitted through a FIFO queue. The Run tab displays the selected profile,<br>
 CPU, memory, and queue position while waiting, so a capacity wait is distinct<br>
 from a stalled pipeline.</p>
-<p dir="auto">The local runner accepts four outstanding runs. Further submissions receive a<br>
+<p dir="auto">The runner accepts four outstanding runs per workspace (<code class="notranslate">RUNNER_MAX_OUTSTANDING_RUNS</code>) and 50 in total (<code class="notranslate">RUNNER_MAX_GLOBAL_OUTSTANDING_RUNS</code>). Further submissions receive a<br>
 structured <code class="notranslate">429 Too Many Requests</code> response until a run reaches a terminal<br>
 state; retrying the same idempotency key still returns the original run. This<br>
 bounds durable queue growth independently from the CPU/memory scheduler.</p>
@@ -432,7 +440,7 @@ local identity without authentication:</p>
 <p dir="auto">When <code class="notranslate">AUTH_ENABLED=true</code>, authentication uses Keycloak access tokens:</p>
 <pre class="notranslate"><code class="notranslate">Authorization: Bearer &lt;KEYCLOAK_JWT&gt;
 </code></pre>
-<p dir="auto">The API validates Keycloak JWTs with <code class="notranslate">KEYCLOAK_JWKS_URL</code>, checks <code class="notranslate">KEYCLOAK_ISSUER</code> when configured, and accepts <code class="notranslate">KEYCLOAK_AUDIENCE</code> matches from the token <code class="notranslate">aud</code>, <code class="notranslate">azp</code>, or <code class="notranslate">client_id</code> claims. <code class="notranslate">/health</code> and <code class="notranslate">/ready</code> are public. The OpenAPI JSON and all <code class="notranslate">/api/v1/*</code> endpoints require the bearer token in static-token mode; UI-equivalent gateway endpoints require a valid Keycloak bearer token when <code class="notranslate">AUTH_ENABLED=true</code> and are unauthenticated in local mode. Invalid or missing tokens return <code class="notranslate">401</code> or <code class="notranslate">403</code>; validation errors return <code class="notranslate">400</code> or <code class="notranslate">422</code>; missing resources return <code class="notranslate">404</code>.</p>
+<p dir="auto">The API validates Keycloak JWTs with <code class="notranslate">KEYCLOAK_JWKS_URL</code>, checks <code class="notranslate">KEYCLOAK_ISSUER</code> when configured, and accepts <code class="notranslate">KEYCLOAK_AUDIENCE</code> matches from the token <code class="notranslate">aud</code>, <code class="notranslate">azp</code>, or <code class="notranslate">client_id</code> claims. <code class="notranslate">/health</code> and <code class="notranslate">/ready</code> are public. The OpenAPI JSON and all <code class="notranslate">/api/v1/*</code> endpoints require the bearer token in static-token mode; UI-equivalent gateway endpoints require a valid Keycloak bearer token when <code class="notranslate">AUTH_ENABLED=true</code> and are unauthenticated in local mode. Invalid or missing tokens return <code class="notranslate">401</code> or <code class="notranslate">403</code>; validation errors return <code class="notranslate">400</code> or <code class="notranslate">422</code>; missing resources return <code class="notranslate">404</code>. Every error is answered in JSON: under <code class="notranslate">/api/v1</code> as <code class="notranslate">{"error": {"code", "message"}}</code> with the request id in the <code class="notranslate">X-Request-ID</code> header, elsewhere as <code class="notranslate">{"error", "code", "request_id"}</code>. An answer with status 500 or higher carries a fixed message; the cause is only in the server log (see <a href="./troubleshooting.md#find-a-failed-request-in-the-log">Troubleshooting</a>).</p>
 <p dir="auto">Example requests:</p>
 <pre class="notranslate"><code class="notranslate">curl http://localhost:5000/health
 
@@ -481,8 +489,12 @@ curl -X POST http://localhost:5000/simple_chat \
 </ul>
 <p dir="auto">The gateway API does not expose MinIO credentials. When file access is available through MinIO, responses contain temporary signed URLs only.</p>
 <h2 dir="auto"><strong>Other Information</strong></h2>
-<p dir="auto">inLUMEN is still under development, any current users should expect unstable behaviour.</p>
+<p dir="auto">The current release is 1.0.0, the first stable version, released on 2026-11-29 (<a href="./releases/v1.0.0/release-notes.md">release notes</a>). What 1.x keeps stable and which releases get security fixes is in the <a href="./support-policy.md">support and versioning policy</a>; known limits are in the <a href="./releases/v1.0.0-rc.1/release-notes.md#known-limits">release notes of the release candidate</a>, and what was not verified is in the <a href="./releases/v1.0.0/release-notes.md#not-verified-in-this-release">release notes of 1.0.0</a>.</p>
 <h2 dir="auto"><strong>OpenAPI Specification</strong></h2>
 <p dir="auto">The live OpenAPI 3 schema is available at <code class="notranslate">http://localhost:5000/openapi.json</code> with bearer authentication. The schema is the source used by Swagger UI at <code class="notranslate">http://localhost:5000/docs</code>.</p>
 <h2 dir="auto"><strong>Additional Links</strong></h2>
-<p dir="auto">n/a</p>
+<ul dir="auto">
+<li><a href="./index.md">Documentation index</a>: all pages in <code class="notranslate">docs/</code>, by topic</li>
+<li><a href="./repository-structure.md">Repository structure</a>: what each folder holds and where a new file goes</li>
+<li><a href="./releases/README.md">Release records</a>: release notes and verification records of each release</li>
+</ul>
