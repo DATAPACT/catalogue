@@ -11,11 +11,23 @@
 <tr>
 <td>Software GitHub Repository --&gt; SemT-X software &lt;<a href="https://github.com/I2Tunimib">https://github.com/I2Tunimib</a>&gt;</td>
 </tr>
+<tr>
+<td>Current release --&gt; <strong>v2.0.0</strong> (end of year 2): <a href="https://github.com/I2Tunimib/I2T-frontend/releases/tag/v2.0.0">SemT-UI v2.0.0</a>, <a href="https://github.com/I2Tunimib/I2T-backend/releases/tag/v2.0.0">SemT-backend v2.0.0</a></td>
+</tr>
+<tr>
+<td>Release notes --&gt; <a href="./2nd%20Year%20Technical%20Release.md">2nd Year Technical Release</a>, <a href="./2nd%20Year%20Release%20Summary.md">2nd Year Release Summary</a></td>
+</tr>
+<tr>
+<td>User documentation --&gt; <a href="./User%20documentation.md">User documentation</a>, <a href="https://i2tunimib.github.io/I2T-docs/" rel="nofollow">https://i2tunimib.github.io/I2T-docs/</a></td>
+</tr>
 </tbody>
 </table></markdown-accessiblity-table>
 <h2 dir="auto"><strong>General Description</strong></h2>
 <p dir="auto">SemT-X is a modular framework designed to support the semantic description, enrichment, alignment, and interoperability of tabular data. It also enables users to invoke compliance services to verify and validate data, and to receive guidance on enforcing any prescriptions required to ensure compliance.</p>
-<p dir="auto">SemT-X supports compliance with data governance (DGA), data protection (GDPR), and data-sharing regulations (Data Act) by enriching datasets with machine-readable semantic annotations that enable the identification of data categories, usage restrictions, and interoperability requirements, which can subsequently be leveraged by policy and compliance assessment tools. Moreover, the generated annotations and provenance information support dataset documentation, the identification of sensitive data categories, and the traceability of data transformations, thereby contributing to the data governance and technical documentation activities required under the AI Act.</p>
+<p dir="auto">SemT-X enriches datasets with machine-readable semantic annotations that help identify data categories, usage restrictions and interoperability requirements, which policy and compliance assessment tools can then use. The generated annotations and provenance information can also support dataset documentation, the identification of sensitive data categories and the traceability of data transformations.</p>
+<blockquote>
+<p dir="auto"><strong>Disclaimer:</strong> Compliance support in SemT-X is a <strong>demo implementation</strong>. In the current release, only <strong>GDPR</strong> checks are available. They are LLM-assisted, may be incomplete or wrong, and must be reviewed by a qualified person. SemT-X does <strong>not guarantee</strong> compliance with the GDPR or any other regulation, and its output is not legal advice. Other regulations (e.g. DGA, Data Act, AI Act) are not covered.</p>
+</blockquote>
 <p dir="auto">SemT-X guides users in the design of enrichment pipelines and in verifying their compliance by supporting the discovery of available enrichment and compliance services, the testing of their capabilities, and their use within the specific domain of the data to be enriched. Once the design is completed, the resulting pipeline can be exported as Python scripts to ensure the replicability of the intended workflow. These Python scripts can be executed interactively as notebooks, run as batch tools, or used as a basis for generating cloud-based pipelines. The most suitable execution mode depends on user needs and on the volume of data to be processed; cloud-based pipelines are typically appropriate only when handling very large datasets.</p>
 <p dir="auto">Comprehensive documentation is available at:<br>
 <a href="https://i2tunimib.github.io/I2T-docs/" rel="nofollow">https://i2tunimib.github.io/I2T-docs/</a></p>
@@ -40,7 +52,7 @@
 The <em>requestTransformer.js</em> component is responsible for adapting the data received from the front-end to the format required by the target service API.<br>
 Conversely, the <em>responseTransformer.js</em> component performs the reverse operation, ensuring that the data returned by the external service is converted into the structure expected by the front-end.</p>
 <p dir="auto">Comprehensive documentation describing the implementation details and integration procedures is available at:<br>
-<a href="https://i2tunimib.github.io/I2T-docs/%EF%BF%BC" rel="nofollow">https://i2tunimib.github.io/I2T-docs/￼</a></p>
+<a href="https://i2tunimib.github.io/I2T-docs/" rel="nofollow">https://i2tunimib.github.io/I2T-docs/</a></p>
 <h2 dir="auto"><strong>Screenshots</strong></h2>
 <p dir="auto">SemT-X features are accessible interactively via a graphical user interface (SemT-UI) running in the browser, and programmatically via a Python library (SemT-Py).</p>
 <p align="center" dir="auto">
@@ -92,31 +104,76 @@ Conversely, the <em>responseTransformer.js</em> component performs the reverse o
 <p dir="auto">The main interface of the framework is the SemT-UI front-end, which provides:</p>
 <ul dir="auto">
 <li><strong>Interactive Data Visualization</strong>: Explore and visualize tabular data in an intuitive interface</li>
-<li><strong>Compliance Verification</strong>: Access to compliance verification services</li>
 <li><strong>Data Manipulation</strong>: Access to modification services to make data compliant</li>
 <li><strong>Semantic Annotation</strong>: Manually and automatically annotate data with semantic information</li>
 <li><strong>Human-in-the-Loop Workflows</strong>: Guide users through refinement and validation processes</li>
-<li><strong>Real-time Collaboration</strong>: Support for multiple users working on the same dataset</li>
 <li><strong>Integration Capabilities</strong>: Seamless integration with knowledge bases and ontologies</li>
 <li><strong>Pipeline Design</strong>: Discover, test, and validate enrichment processes</li>
 <li><strong>Pipeline Generation</strong>: Export designed enrichment pipelines as Python scripts or Jupyter Notebook scripts</li>
 </ul>
+<p dir="auto">New in release v2.0.0:</p>
+<ul dir="auto">
+<li><strong>New Services</strong>: LLM-based modifier and LLM-based Wikidata reconciler, regular-expression modifier, in-place pseudonymisation, named-entity recognition text annotator, OpenStreetMap/OSRM routing, coordinate truncation, and an alternative mode of the Alligator reconciler</li>
+<li><strong>Compliance Verification (demo)</strong>: Compliance checks are a new pluggable service category, so custom compliance services can be added in the same way as the other services. The included GDPR check is a demo: it is LLM-assisted, labels columns with Data Privacy Vocabulary (DPV) categories and suggests actions. Results are shown in column headers and can be exported. They are not guaranteed and must be reviewed</li>
+<li><strong>Pipeline Visualization and Editing</strong>: The enrichment pipeline of a table is shown as a graph of operations and their dependencies. Users can redo a step, delete a step, restore an earlier state and recompute the steps that depend on it</li>
+<li><strong>Access Control</strong>: Owner, editor and viewer roles for each dataset and each table; datasets are private by default</li>
+<li><strong>Concurrent Editing Protection</strong>: Table locking, so that a second user opens a table in read-only mode while someone else is editing it</li>
+<li><strong>Schema Annotation and Reports</strong>: Column types and properties (schema.org, QUDT units, XSD formats), exportable as JSON, HTML or Markdown reports</li>
+<li><strong>OpenAPI Documentation</strong>: Swagger UI served by the backend</li>
+</ul>
 <h2 dir="auto"><strong>How To Install</strong></h2>
-<p dir="auto">SemT-X installation requires the installation of SemT-UI and SemT-backend. Optional componentes are SemT-Py, the Python library, and SemT-parser, the pipeline compiler.<br>
+<p dir="auto">SemT-X installation requires the installation of SemT-UI and SemT-backend. SemT-Py, the Python library, is optional. Pipeline generation (export as Python scripts or notebooks) is built into SemT-backend.<br>
 Updated installation instructions are available at the respective repositories.</p>
 <h3 dir="auto">Main Components</h3>
 <ul dir="auto">
 <li><a href="https://github.com/I2Tunimib/I2T-frontend">SemT-UI</a> - A web user interface for interactively accessing backend features</li>
 <li><a href="https://github.com/I2Tunimib/I2T-backend">SemT-backend</a> - The core component, accessible via a REST API, manages and stores table descriptions and provides enrichment features through seamless, programmable access to external services</li>
 <li><a href="https://github.com/I2Tunimib/I2T-library">SemT-Py</a> - A Python library for programmatically accessing backend features</li>
-<li><a href="https://github.com/I2Tunimib/semTParser">SemT-parser</a> - A Rust-based SemT-log parser to generate enrichment pipelines in Python</li>
 </ul>
-
+<h3 dir="auto">Requirements</h3>
+<p dir="auto">Docker with Docker Compose, and Git. Node.js 20 (and Python 3 for the backend) is only needed to run the components without Docker.</p>
+<h3 dir="auto">Software</h3>
+<ul dir="auto">
+<li>SemT-backend v2.0.0: <a href="https://github.com/I2Tunimib/I2T-backend/releases/tag/v2.0.0">https://github.com/I2Tunimib/I2T-backend/releases/tag/v2.0.0</a></li>
+<li>SemT-UI v2.0.0: <a href="https://github.com/I2Tunimib/I2T-frontend/releases/tag/v2.0.0">https://github.com/I2Tunimib/I2T-frontend/releases/tag/v2.0.0</a></li>
+</ul>
+<h3 dir="auto">Summary of installation steps</h3>
+<ol dir="auto">
+<li>Clone and configure SemT-backend, then start it with Docker Compose.</li>
+<li>Clone SemT-UI, point it to the backend API, then start it with Docker Compose.</li>
+<li>Open the UI in a browser and log in.</li>
+</ol>
+<h3 dir="auto">Detailed steps</h3>
+<p dir="auto"><strong>1. SemT-backend</strong> (REST API, default port 3003)</p>
+<div class="highlight highlight-source-shell" dir="auto"><pre class="notranslate">git clone https://github.com/I2Tunimib/I2T-backend.git
+<span class="pl-c1">cd</span> I2T-backend
+cp .env-sample .env        <span class="pl-c"><span class="pl-c">#</span> then edit .env (see below)</span>
+docker compose up -d --build</pre></div>
+<p dir="auto">The backend stores datasets, tables, users and operation logs as JSON files in its <code class="notranslate">public/</code> folder, so no database is needed. A default user is created on first start. The main <code class="notranslate">.env</code> settings are:</p>
+<ul dir="auto">
+<li>Core: <code class="notranslate">API_PORT</code>, <code class="notranslate">JWT_SECRET</code>, <code class="notranslate">FRONTEND_URL</code>, <code class="notranslate">BACKEND_URL</code></li>
+<li>Optional Keycloak login: <code class="notranslate">KEYCLOAK_*</code></li>
+<li>Optional LLM features (compliance reports, LLM modifier and reconciler): <code class="notranslate">LLM_ADDRESS</code>, <code class="notranslate">LLM_KEY</code>, <code class="notranslate">LLM_MODEL</code>, <code class="notranslate">LLM_PROVIDER</code></li>
+<li>Optional enrichment services (e.g. <code class="notranslate">ALLIGATOR</code>, <code class="notranslate">LAMAPI</code>, <code class="notranslate">GEONAMES</code>, <code class="notranslate">HERE_API_KEY</code>): see the backend README and the <a href="https://i2tunimib.github.io/I2T-docs/technical-manual/backend/config/" rel="nofollow">configuration guide</a></li>
+</ul>
+<p dir="auto"><strong>2. SemT-UI</strong> (web application, served by nginx)</p>
+<div class="highlight highlight-source-shell" dir="auto"><pre class="notranslate">git clone https://github.com/I2Tunimib/I2T-frontend.git
+<span class="pl-c1">cd</span> I2T-frontend
+cp .env-sample .env        <span class="pl-c"><span class="pl-c">#</span> set VITE_BACKEND_API_URL, e.g. http://localhost:3003/api</span>
+docker compose up -d --build</pre></div>
+<p dir="auto">The UI is available at <code class="notranslate">http://localhost:3000</code> (or the port set in <code class="notranslate">PORT</code>). <code class="notranslate">VITE_*</code> variables are read when the image is built, so rebuild the image after changing them. The rest of the runtime configuration is fetched from the backend (<code class="notranslate">GET /api/config</code>).</p>
+<p dir="auto">For production, put both components behind an HTTPS reverse proxy and expose only the API routes of the backend. Do not serve the backend <code class="notranslate">public/</code> data folder directly.</p>
+<p dir="auto">Detailed steps: <a href="https://i2tunimib.github.io/I2T-docs/technical-manual/deploy/" rel="nofollow">deployment guide</a> and the README of each repository.</p>
 <h2 dir="auto"><strong>How To Use</strong></h2>
-<p dir="auto">Refer to SemT-X online documentation: <a href="https://i2tunimib.github.io/I2T-docs/resources" rel="nofollow">https://i2tunimib.github.io/I2T-docs/resources</a></p>
+<p dir="auto">Refer to SemT-X online documentation: <a href="https://i2tunimib.github.io/I2T-docs/user-manual/resources/" rel="nofollow">https://i2tunimib.github.io/I2T-docs/user-manual/resources/</a></p>
 <h2 dir="auto"><strong>Other Information</strong></h2>
 <p dir="auto">n/a</p>
 <h2 dir="auto"><strong>OpenAPI Specification</strong></h2>
-<p dir="auto">n/a</p>
+<p dir="auto">The backend serves its OpenAPI (Swagger) specification: an interactive UI at <code class="notranslate">&lt;backend-url&gt;/api/docs</code> and the JSON specification at <code class="notranslate">&lt;backend-url&gt;/api/docs.json</code>. An overview of the routes is in the <a href="https://i2tunimib.github.io/I2T-docs/technical-manual/backend/api-specifications/routes-overview/" rel="nofollow">REST API reference</a>.</p>
 <h2 dir="auto"><strong>Additional Links</strong></h2>
-<p dir="auto">n/a</p>
+<ul dir="auto">
+<li>Online documentation: <a href="https://i2tunimib.github.io/I2T-docs/" rel="nofollow">https://i2tunimib.github.io/I2T-docs/</a></li>
+<li>Video introduction: <a href="https://www.youtube.com/watch?v=vl11KucxCT0" rel="nofollow">https://www.youtube.com/watch?v=vl11KucxCT0</a></li>
+<li>Video tutorial: <a href="https://www.youtube.com/watch?v=XMfRQueX48M" rel="nofollow">https://www.youtube.com/watch?v=XMfRQueX48M</a></li>
+<li>More videos and papers: <a href="https://i2tunimib.github.io/I2T-docs/user-manual/resources/" rel="nofollow">Resources</a></li>
+</ul>

@@ -46,19 +46,70 @@ n/a
 | Software GitHub Repository --> Crocodile software <https://github.com/enRichMyData/crocodile> |
 
 ## **How To Install**
-See the external repository for installation instructions: <https://github.com/enRichMyData/crocodile>
+Crocodile is a Python library (Python 3.9 or newer). It needs a MongoDB instance and an entity retrieval service compatible with LamAPI.
 
 ### Detailed steps
 
-See the external repository README and docs: <https://github.com/enRichMyData/crocodile>
+1. Install the package from PyPI:
+   ```bash
+   pip install crocodile-linker==0.1.1
+   # optional FastAPI app dependencies
+   pip install 'crocodile-linker[app]==0.1.1'
+   ```
+   Or install the same version from source:
+   ```bash
+   git clone https://github.com/enRichMyData/crocodile.git
+   cd crocodile
+   git checkout v0.1.1
+   pip install -e .
+   ```
+2. Download the spaCy model:
+   ```bash
+   python -m spacy download en_core_web_sm
+   ```
+3. Start MongoDB, for example `docker run -d -p 27017:27017 mongo`, or use the `docker-compose.yml` of the upstream repository.
+4. Create a `.env` file with the entity retrieval service:
+   ```ini
+   ENTITY_RETRIEVAL_ENDPOINT=https://lamapi.hel.sintef.cloud/lookup/entity-retrieval
+   ENTITY_RETRIEVAL_TOKEN=<your token>
+   ```
 
 ## **How To Use**
 
-See usage instructions in the external repository: <https://github.com/enRichMyData/crocodile>
+From the command line:
+
+```bash
+python3 -m crocodile.cli \
+  --croco.input_csv tables/imdb_top_1000.csv \
+  --croco.entity_retrieval_endpoint "$ENTITY_RETRIEVAL_ENDPOINT" \
+  --croco.entity_retrieval_token "$ENTITY_RETRIEVAL_TOKEN" \
+  --croco.mongo_uri "localhost:27017"
+```
+
+From Python:
+
+```python
+import os
+import pandas as pd
+from crocodile import Crocodile
+
+df = pd.read_csv("./tables/imdb_top_1000.csv")
+croco = Crocodile(
+    input_csv=df,
+    dataset_name="cinema",
+    table_name="imdb",
+    entity_retrieval_endpoint=os.environ["ENTITY_RETRIEVAL_ENDPOINT"],
+    entity_retrieval_token=os.environ["ENTITY_RETRIEVAL_TOKEN"],
+    return_dataframe=True,
+)
+result_df = croco.run()
+```
+
+Column types (named entity, literal, ignored) and the other options are described in the [upstream README](https://github.com/enRichMyData/crocodile#usage).
 
 ## **Other Information**
 
-n/a
+Version in DataPACT: 0.1.1 ([release](https://github.com/enRichMyData/crocodile/releases/tag/v0.1.1), PyPI [`crocodile-linker` 0.1.1](https://pypi.org/project/crocodile-linker/0.1.1/)). Contact: Roberto Avogadro, SINTEF. Crocodile has not been developed further in DataPACT; see the [2nd Year Technical Release](./2nd%20Year%20Technical%20Release.md).
 
 ## **OpenAPI Specification**
 
@@ -66,4 +117,6 @@ n/a
 
 ## **Additional Links**
 
-n/a
+- [User documentation](./User%20documentation.md)
+- [2nd Year Technical Release](./2nd%20Year%20Technical%20Release.md)
+- [2nd Year Release Summary](./2nd%20Year%20Release%20Summary.md)

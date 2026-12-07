@@ -5,28 +5,32 @@
   </a>
 </div>
 <h2 dir="auto"><strong>General Description</strong></h2>
-<p dir="auto">KubePipe is a unified pipeline orchestration platform designed to bridge Kubeflow Pipelines and Argo Workflows with built-in GDPR compliance and sustainability awareness. It enables users to deploy, monitor, and manage ML pipelines across both orchestrators from a single interface, while automatically assessing privacy risks, injecting compliance controls, and tracking carbon footprint and energy consumption per pipeline run.</p>
+<p dir="auto">KubePipe 0.2.0 is a control plane for Kubeflow Pipelines and Argo Workflows. From one API and web UI, an operator can submit a pipeline, check a stored ODRL policy, wait for a data-owner consent decision, and keep the policy, consent, compliance, and energy record with that run. Version 0.2.0 is the DataPACT end-of-year-2 release. Source: <a href="https://github.com/DATAPACT/Kubepipe">https://github.com/DATAPACT/Kubepipe</a>.</p>
 <h2 dir="auto"><strong>Related Compliance Aspects</strong></h2>
 <ul dir="auto">
-<li>GDPR Compliance (PII anonymization, data minimization, consent verification, pseudonymization)</li>
-<li>Sustainability &amp; Carbon-Aware Computing (ISO 23894, Green Software Foundation)</li>
-<li>Risk Assessment (ISO/IEC 23894:2023 AI Risk Management)</li>
+<li>Consent before execution, when <code class="notranslate">consent.enforce_on_execution</code> is enabled</li>
+<li>ODRL access decisions through the DATAPACT ODRL-Engine</li>
+<li>Structural GDPR control checks on workflow YAML. The score is name-based and is not a legal compliance certificate</li>
+<li>Optional PII scan and anonymization utilities</li>
+<li>Per-run energy and CO₂ records, labelled measured or estimated</li>
 </ul>
 <h2 dir="auto"><strong>Main Goal/Functionalities</strong></h2>
 <ul dir="auto">
-<li>Unified management of Kubeflow Pipelines and Argo Workflows</li>
-<li>Automatic GDPR compliance checking and one-click auto-injection of privacy controls</li>
-<li>Consent management with full lifecycle (register, request, approve/reject/revoke, audit)</li>
-<li>Per-run energy (kWh) and CO₂ (kg) tracking using real Kubernetes metrics</li>
-<li>Runtime adaptation: time-shifting, region-shifting, dynamic resource scaling</li>
-<li>Workflow validation, dry-run simulation, and Argo→KFP YAML conversion</li>
-<li>React Web UI with real-time monitoring dashboard</li>
+<li>One interface for Kubeflow Pipelines and Argo Workflows</li>
+<li>A new consent request for each submission, with approve, reject, and revoke handling in Consent-Manager</li>
+<li>ODRL evaluation before submit, and a state-of-the-world check after the run</li>
+<li>Workflow admission checks and consent/policy gates injected into Argo workflows</li>
+<li>Run catalog with stored JSON evidence</li>
+<li>CarbonTracker measurements for local training when hardware counters are available; otherwise a labelled cluster estimate</li>
+<li>Optional MLflow and OpenTelemetry pilots</li>
+<li>React web UI</li>
 </ul>
 <h2 dir="auto"><strong>Architecture</strong></h2>
 <p dir="auto">The picture below shows the component in the DATAPACT architecture.<br>
 <a target="_blank" rel="noopener noreferrer" href="./images/architecture.png"><img src="./images/architecture.png" alt="KubePipe Architecture" style="max-width: 100%;"></a></p>
+<p dir="auto">The running system is a React UI, a FastAPI service, and adapters for Kubeflow Pipelines and Argo. Consent-Manager and the ODRL-Engine stay separate services. KubePipe calls them; it does not replace them.</p>
 <h2 dir="auto"><strong>Component Definition</strong></h2>
-<p dir="auto">KubePipe is a purpose-built solution that streamlines ML pipeline orchestration with integrated compliance and sustainability features. At its core, it leverages Kubeflow Pipelines (KFP v2) and Argo Workflows (v3) as execution backends, abstracting both behind a unified REST API (48 endpoints) and React-based Web UI. The compliance engine analyzes pipeline YAML for 8 GDPR checks (PII anonymization, consent verification, data minimization, pseudonymization, security contexts, audit logging, data retention, access controls) and can auto-inject missing controls. The sustainability engine measures per-run energy consumption using a SOTA model based on Strubell et al. (2019) with actual Kubernetes metrics-server data and region-specific carbon intensity factors, enabling carbon-aware scheduling decisions.</p>
+<p dir="auto">KubePipe sits in front of Kubeflow Pipelines (v2 client) and Argo Workflows. It checks identity, workflow safety, the selected ODRL policy, and the consent request for that submission before it contacts the cluster. Approval in Consent-Manager releases the queued submission. The API then stores pre-run and post-run evidence next to the run. Cluster energy is an estimate unless CarbonTracker or Kepler supplies a measurement.</p>
 <h2 dir="auto"><strong>Screenshots</strong></h2>
 <p dir="auto"><a target="_blank" rel="noopener noreferrer" href="./images/dashboard.png"><img src="./images/dashboard.png" alt="KubePipe Dashboard" style="max-width: 100%;"></a></p>
 <h2 dir="auto"><strong>Commercial Information</strong></h2>
@@ -41,8 +45,8 @@
 <tbody>
 <tr>
 <td>University of Innsbruck</td>
-<td>Open Source</td>
-<td>TBD</td>
+<td>Not yet selected</td>
+<td>Not yet selected</td>
 </tr>
 </tbody>
 </table></markdown-accessiblity-table>
@@ -57,9 +61,9 @@
 </thead>
 <tbody>
 <tr>
-<td>Unified ML pipeline orchestration (KFP + Argo) with GDPR compliance checks and auto-injection,  and carbon-aware sustainability tracking</td>
-<td>Analyzes pipeline YAML for 8 GDPR checks, auto-injects missing controls; measures per-run energy using SOTA model (Strubell et al. 2019) with real K8s metrics + regional carbon intensity; gates execution on consent status</td>
-<td>Compliance: 0–100 score (≥90 Excellent, &lt;40 Critical). Energy: per-run kWh + kg CO₂. Standards: ISO 23894, Green Software Foundation. API: 48 endpoints.</td>
+<td>Unified submit path for KFP and Argo with consent and ODRL checks</td>
+<td>With enforcement on, a run stays queued until the bound consent request is approved and the policy decision allows it</td>
+<td>Version 0.2.0. API at <a href="http://127.0.0.1:8001" rel="nofollow">http://127.0.0.1:8001</a>. Compliance score is structural. Energy is per-run kWh and kg CO₂, labelled estimated or measured.</td>
 </tr>
 </tbody>
 </table></markdown-accessiblity-table>
@@ -74,21 +78,34 @@
 <tr>
 <td>Software GitHub Repository --&gt; KubePipe <a href="https://github.com/DATAPACT/Kubepipe">https://github.com/DATAPACT/Kubepipe</a></td>
 </tr>
+<tr>
+<td>DATAPACT Consent-Manager and ODRL-Engine are separate services started from <code class="notranslate">integration/start.sh</code> in this repository. Their source is not part of the KubePipe package.</td>
+</tr>
+<tr>
+<td>DataPACT project <a href="https://cordis.europa.eu/project/id/101189771" rel="nofollow">https://cordis.europa.eu/project/id/101189771</a></td>
+</tr>
 </tbody>
 </table></markdown-accessiblity-table>
 <h2 dir="auto"><strong>How To Install</strong></h2>
 <h3 dir="auto">Prerequisites</h3>
 <ul dir="auto">
 <li>Python 3.10+ with <a href="https://github.com/astral-sh/uv">uv</a></li>
-<li>Node.js 18+ (for Web UI)</li>
-<li>Docker &amp; Minikube (for Kubernetes features)</li>
+<li>Node.js 18+ for the web UI</li>
+<li>Docker and kubectl</li>
+<li>A local Kubernetes runtime: Minikube, kind, k3d, k3s, or Docker Desktop. An existing kubeconfig also works. <code class="notranslate">start_all.sh</code> installs Kubeflow Pipelines and Argo only on a local cluster when those namespaces are missing. It does not install them on a remote cluster.</li>
+<li>On Windows, Git Bash or WSL</li>
 </ul>
 <h3 dir="auto">Detailed Steps</h3>
 <div class="highlight highlight-source-shell" dir="auto"><pre class="notranslate">git clone https://github.com/DATAPACT/Kubepipe.git
 <span class="pl-c1">cd</span> Kubepipe
-python3 setup.py
-<span class="pl-c"><span class="pl-c">#</span> — or —</span>
 bash scripts/start_all.sh</pre></div>
+<p dir="auto">On Windows:</p>
+<div class="highlight highlight-source-powershell" dir="auto"><pre class="notranslate">powershell <span class="pl-k">-</span>File scripts<span class="pl-k">/</span>start_all.ps1</pre></div>
+<p dir="auto"><code class="notranslate">start_all.sh</code> starts the API and UI. On a local cluster it installs Kubeflow Pipelines and Argo Workflows when those namespaces are missing, copies Kubeflow MinIO artifact credentials into the Argo namespace, and installs metrics-server. When Docker is available it starts Keycloak if that container is not already present.</p>
+<p dir="auto">Stop the API, UI, KubePipe port-forwards, and Keycloak. A local Minikube, kind, k3d, or k3s cluster is stopped as well. Docker Desktop Kubernetes is left running.</p>
+<div class="highlight highlight-source-shell" dir="auto"><pre class="notranslate">bash scripts/stop_all.sh
+<span class="pl-c"><span class="pl-c">#</span> leave the cluster up:</span>
+STOP_CLUSTER=false bash scripts/stop_all.sh</pre></div>
 <markdown-accessiblity-table><table role="table">
 <thead>
 <tr>
@@ -106,54 +123,73 @@ bash scripts/start_all.sh</pre></div>
 <td><a href="http://localhost:3000" rel="nofollow">http://localhost:3000</a></td>
 </tr>
 <tr>
+<td>Kubeflow Pipelines</td>
+<td><a href="http://127.0.0.1:8080" rel="nofollow">http://127.0.0.1:8080</a></td>
+</tr>
+<tr>
 <td>Argo Server</td>
 <td><a href="https://localhost:2746" rel="nofollow">https://localhost:2746</a></td>
 </tr>
 <tr>
-<td>MinIO Console</td>
-<td><a href="http://localhost:9001" rel="nofollow">http://localhost:9001</a></td>
+<td>MinIO</td>
+<td><a href="http://127.0.0.1:9000" rel="nofollow">http://127.0.0.1:9000</a></td>
+</tr>
+<tr>
+<td>Keycloak</td>
+<td><a href="http://localhost:8085" rel="nofollow">http://localhost:8085</a></td>
 </tr>
 </tbody>
 </table></markdown-accessiblity-table>
-<p dir="auto">For accurate energy and carbon measurements, install the Kubernetes metrics-server:</p>
-<div class="highlight highlight-source-shell" dir="auto"><pre class="notranslate">kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml</pre></div>
+<p dir="auto">Version 0.2.0 is reported by <code class="notranslate">GET /api/v1/health/live</code>.</p>
+<p dir="auto">For a cluster install, <code class="notranslate">deploy/kubernetes/kubepipe.yaml</code> is a starting manifest. Replace every <code class="notranslate">REPLACE_ME</code> value and create the <code class="notranslate">kubepipe-env</code> Secret before applying it. That manifest is not a turnkey production install.</p>
+<p dir="auto">Consent-Manager and the ODRL-Engine are not started by <code class="notranslate">start_all.sh</code>. Start them with <code class="notranslate">integration/start.sh</code>, then set:</p>
+<ul dir="auto">
+<li><code class="notranslate">DATAPACT_POLICY_URL</code> to the ODRL-Engine base URL. No token is required. The engine must expose <code class="notranslate">POST /evaluate_access_request</code> and <code class="notranslate">POST /evaluate_policy_on_sotw</code>.</li>
+<li><code class="notranslate">DATAPACT_CONSENT_URL</code> and <code class="notranslate">DATAPACT_CONSENT_TOKEN</code> for Consent-Manager. In production, the API token is required. A URL alone does not approve consent.</li>
+</ul>
 <h2 dir="auto"><strong>How To Use</strong></h2>
+<p dir="auto">Open <a href="http://localhost:3000" rel="nofollow">http://localhost:3000</a>. Upload a workflow YAML, submit a run, and approve the new consent request in Consent-Manager. KubePipe then submits that queued run. A denied policy does not reach the cluster.</p>
 <h3 dir="auto">Argo Workflows</h3>
-<div class="highlight highlight-source-shell" dir="auto"><pre class="notranslate">kubepipe argo-deploy examples/argo/hello-world.yaml   <span class="pl-c"><span class="pl-c">#</span> Deploy</span>
-kubepipe argo-status <span class="pl-k">&lt;</span>workflow-name<span class="pl-k">&gt;</span>                   <span class="pl-c"><span class="pl-c">#</span> Status</span>
-kubepipe argo-list                                     <span class="pl-c"><span class="pl-c">#</span> List all</span>
-kubepipe argo-delete <span class="pl-k">&lt;</span>workflow-name<span class="pl-k">&gt;</span>                   <span class="pl-c"><span class="pl-c">#</span> Delete</span></pre></div>
+<div class="highlight highlight-source-shell" dir="auto"><pre class="notranslate">kubepipe argo-deploy examples/argo/hello-world.yaml
+kubepipe argo-status <span class="pl-k">&lt;</span>workflow-name<span class="pl-k">&gt;</span>
+kubepipe argo-list
+kubepipe argo-delete <span class="pl-k">&lt;</span>workflow-name<span class="pl-k">&gt;</span></pre></div>
 <h3 dir="auto">Kubeflow Pipelines</h3>
-<div class="highlight highlight-source-shell" dir="auto"><pre class="notranslate">kubectl -n kubeflow port-forward svc/ml-pipeline 8888:8888
-
-curl -X POST http://127.0.0.1:8001/api/v1/execute \
+<div class="highlight highlight-source-shell" dir="auto"><pre class="notranslate">curl -X POST http://127.0.0.1:8001/api/v1/execute \
   -H <span class="pl-s"><span class="pl-pds">'</span>Content-Type: application/json<span class="pl-pds">'</span></span> \
   -d <span class="pl-s"><span class="pl-pds">'</span>{"pipeline_id":"demo","environment":"dev","parameters":{}}<span class="pl-pds">'</span></span></pre></div>
+<p dir="auto"><code class="notranslate">start_all.sh</code> forwards Kubeflow to <code class="notranslate">http://127.0.0.1:8080</code>.</p>
 <h3 dir="auto">Argo → Kubeflow Conversion</h3>
 <div class="highlight highlight-source-shell" dir="auto"><pre class="notranslate">uv run python demo_converter.py</pre></div>
+<p dir="auto">Conversion covers a restricted direct-container subset. It does not claim full semantic equivalence for every Argo feature.</p>
 <h3 dir="auto">Configuration</h3>
 <div class="highlight highlight-source-yaml" dir="auto"><pre class="notranslate"><span class="pl-c"><span class="pl-c">#</span> kubepipe.yaml</span>
 <span class="pl-ent">execution</span>:
   <span class="pl-ent">mode</span>: <span class="pl-s"><span class="pl-pds">"</span>mock<span class="pl-pds">"</span></span>  <span class="pl-c"><span class="pl-c">#</span> mock | kfp</span>
-  <span class="pl-ent">kfp_host</span>: <span class="pl-s"><span class="pl-pds">"</span>http://127.0.0.1:8080<span class="pl-pds">"</span></span></pre></div>
+  <span class="pl-ent">kfp_host</span>: <span class="pl-s"><span class="pl-pds">"</span>http://127.0.0.1:8080<span class="pl-pds">"</span></span>
+
+<span class="pl-ent">consent</span>:
+  <span class="pl-ent">enforce_on_execution</span>: <span class="pl-c1">true</span></pre></div>
 <h2 dir="auto"><strong>Other Information</strong></h2>
 <h3 dir="auto">Documentation</h3>
 <ul dir="auto">
-<li><a href="docs/UI_GUIDE.md">UI Guide</a></li>
-<li><a href="docs/RUNTIME_ADAPTATION.md">Runtime Adaptation</a></li>
-<li><a href="docs/SERVICE_MONITORING.md">Service Monitoring</a></li>
-<li><a href="docs/VALIDATION_AND_COMPLIANCE.md">Validation &amp; Compliance</a></li>
-<li><a href="docs/TROUBLESHOOTING.md">Troubleshooting</a></li>
+<li><a href="User%20documentation.md">User documentation</a></li>
+<li><a href="2nd%20Year%20Technical%20Release.md">2nd year technical release</a></li>
+<li><a href="2nd%20Year%20Release%20Summary.md">2nd year release summary</a></li>
+<li><a href="UI_GUIDE.md">UI guide</a></li>
+<li><a href="CONSENT_AND_POLICY_WALKTHROUGH.md">Consent and policy walkthrough</a></li>
+<li><a href="TROUBLESHOOTING.md">Troubleshooting</a></li>
 </ul>
 <h3 dir="auto">Contact</h3>
 <p dir="auto"><strong>University of Innsbruck</strong></p>
 <ul dir="auto">
-<li>📧 <a href="mailto:rajashekar.kolichala@uibk.ac.at">rajashekar.kolichala@uibk.ac.at</a></li>
-<li>📧 <a href="mailto:radu.prodan@uibk.ac.at">radu.prodan@uibk.ac.at</a></li>
+<li><a href="mailto:rajashekar.kolichala@uibk.ac.at">rajashekar.kolichala@uibk.ac.at</a></li>
+<li><a href="mailto:radu.prodan@uibk.ac.at">radu.prodan@uibk.ac.at</a></li>
 </ul>
 <h3 dir="auto">Acknowledgments</h3>
-<p dir="auto">Funded by Horizon Europe (grant 101189771, DataPACT)</p>
+<p dir="auto">The development and integration of this tool was funded by the DataPACT project, EC Horizon Europe Grant Agreement No. 101189771 (<a href="https://cordis.europa.eu/project/id/101189771" rel="nofollow">https://cordis.europa.eu/project/id/101189771</a>).</p>
 <h2 dir="auto"><strong>OpenAPI Specification</strong></h2>
+<p dir="auto">Interactive API docs: <a href="http://127.0.0.1:8001/docs" rel="nofollow">http://127.0.0.1:8001/docs</a></p>
 <markdown-accessiblity-table><table role="table">
 <thead>
 <tr>
@@ -164,9 +200,14 @@ curl -X POST http://127.0.0.1:8001/api/v1/execute \
 </thead>
 <tbody>
 <tr>
+<td><code class="notranslate">/api/v1/health/live</code></td>
+<td>GET</td>
+<td>Liveness, includes version</td>
+</tr>
+<tr>
 <td><code class="notranslate">/api/v1/execute</code></td>
 <td>POST</td>
-<td>Execute KFP pipeline</td>
+<td>Execute a KFP pipeline</td>
 </tr>
 <tr>
 <td><code class="notranslate">/api/v1/runs/{id}</code></td>
@@ -176,7 +217,7 @@ curl -X POST http://127.0.0.1:8001/api/v1/execute \
 <tr>
 <td><code class="notranslate">/api/v1/argo/deploy</code></td>
 <td>POST</td>
-<td>Deploy Argo workflow</td>
+<td>Deploy an Argo workflow</td>
 </tr>
 <tr>
 <td><code class="notranslate">/api/v1/argo/workflows</code></td>
@@ -189,42 +230,16 @@ curl -X POST http://127.0.0.1:8001/api/v1/execute \
 <td>Validate workflow YAML</td>
 </tr>
 <tr>
-<td><code class="notranslate">/api/v1/workflows/dry-run</code></td>
-<td>POST</td>
-<td>Dry-run with resource estimates</td>
-</tr>
-<tr>
 <td><code class="notranslate">/api/v1/workflows/compliance-check</code></td>
 <td>POST</td>
-<td>GDPR compliance analysis</td>
+<td>Structural GDPR check</td>
 </tr>
 <tr>
-<td><code class="notranslate">/api/v1/adaptation/carbon-forecast</code></td>
-<td>GET</td>
-<td>Carbon intensity forecast</td>
-</tr>
-<tr>
-<td><code class="notranslate">/api/v1/adaptation/analyze</code></td>
+<td><code class="notranslate">/api/v1/workflows/estimate</code></td>
 <td>POST</td>
-<td>Analyze adaptation opportunities</td>
-</tr>
-<tr>
-<td><code class="notranslate">/api/v1/adaptation/apply</code></td>
-<td>POST</td>
-<td>Apply runtime adaptations</td>
-</tr>
-<tr>
-<td><code class="notranslate">/api/v1/metrics/status</code></td>
-<td>GET</td>
-<td>Check metrics-server status</td>
-</tr>
-<tr>
-<td><code class="notranslate">/api/v1/metrics/cluster</code></td>
-<td>GET</td>
-<td>Real-time cluster metrics</td>
+<td>Estimate workflow resources</td>
 </tr>
 </tbody>
 </table></markdown-accessiblity-table>
-<p dir="auto">Interactive API docs available at: <a href="http://127.0.0.1:8001/docs" rel="nofollow">http://127.0.0.1:8001/docs</a></p>
 <h2 dir="auto"><strong>Additional Links</strong></h2>
 <p dir="auto">n/a</p>

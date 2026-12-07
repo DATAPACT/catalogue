@@ -15,7 +15,7 @@
 <li>Outputs suitable for dataset enrichment and analysis workflows</li>
 </ul>
 <h2 dir="auto"><strong>Architecture</strong></h2>
-<p dir="auto"><a target="_blank" rel="noopener noreferrer" href="./images/lion-linker-architecture-placeholder.svg"><img src="./images/lion-linker-architecture-placeholder.svg" alt="Lion-Linker Architecture Placeholder" style="max-width: 100%;"></a></p>
+<p dir="auto"><a target="_blank" rel="noopener noreferrer" href="./images/lion-linker-architecture-placeholder.svg"><img src="./images/lion-linker-architecture-placeholder.svg" alt="Lion-Linker Architecture" style="max-width: 100%;"></a></p>
 <h2 dir="auto"><strong>Component Definition</strong></h2>
 <p dir="auto">Lion-Linker is a modular library that accepts tabular inputs, integrates with external candidate retrieval services or knowledge bases, and applies LLM-based ranking to select the most relevant entity for each target cell. The resulting links can be exported as enriched tables or structured outputs for further processing.</p>
 <h2 dir="auto"><strong>Screenshots</strong></h2>
@@ -78,15 +78,47 @@
 </tbody>
 </table></markdown-accessiblity-table>
 <h2 dir="auto"><strong>How To Install</strong></h2>
-<p dir="auto">The DATAPACT packaging for Lion-Linker is not yet published.<br>
-For updates, see the Lion-Linker repository: <a href="https://github.com/enRichMyData/lion_linker">https://github.com/enRichMyData/lion_linker</a></p>
+<p dir="auto">Lion-Linker is a Python library (Python 3.10 or newer) with an optional REST API service. It needs an LLM (a local Ollama server, OpenRouter or Cerebras Cloud) and a candidate retrieval service compatible with LamAPI.</p>
 <h3 dir="auto">Detailed steps</h3>
-<p dir="auto">n/a</p>
+<ol dir="auto">
+<li>Install the version used in DataPACT, 0.1.0:
+<div class="highlight highlight-source-shell" dir="auto"><pre class="notranslate">pip install lion-linker==0.1.0</pre></div>
+</li>
+<li>For a local model, install <a href="https://ollama.com/download" rel="nofollow">Ollama</a> and start it:
+<div class="highlight highlight-source-shell" dir="auto"><pre class="notranslate">ollama serve</pre></div>
+</li>
+<li>Create a <code class="notranslate">.env</code> file from <code class="notranslate">.env.template</code> and set the retrieval service:
+<div class="highlight highlight-source-shell" dir="auto"><pre class="notranslate">RETRIEVER_ENDPOINT=https://lamapi.hel.sintef.cloud/lookup/entity-retrieval
+RETRIEVER_TOKEN=<span class="pl-k">&lt;</span>your token<span class="pl-k">&gt;</span>
+<span class="pl-c"><span class="pl-c">#</span> only for OpenRouter or Cerebras Cloud</span>
+OPENAI_API_KEY=<span class="pl-k">&lt;</span>key<span class="pl-k">&gt;</span>
+CEREBRAS_API_KEY=<span class="pl-k">&lt;</span>key<span class="pl-k">&gt;</span></pre></div>
+</li>
+<li>Optional, REST API service with MongoDB:
+<div class="highlight highlight-source-shell" dir="auto"><pre class="notranslate">git clone https://github.com/enRichMyData/lion_linker.git
+<span class="pl-c1">cd</span> lion_linker
+git checkout v0.1.0
+<span class="pl-c1">cd</span> docker/service
+docker compose up --build</pre></div>
+The API listens on <code class="notranslate">http://localhost:9000</code>. It has no authentication of its own: keep it on a private network.</li>
+</ol>
 <h2 dir="auto"><strong>How To Use</strong></h2>
-<p dir="auto">For usage patterns and examples, see the Lion-Linker repository: <a href="https://github.com/enRichMyData/lion_linker">https://github.com/enRichMyData/lion_linker</a></p>
+<p dir="auto">From the command line or from Python, see the <a href="https://github.com/enRichMyData/lion_linker/blob/v0.1.0/README.md#usage">README of v0.1.0</a>.</p>
+<p dir="auto">Through the REST API, send one or more tables to <code class="notranslate">POST /annotate</code>, then poll the job:</p>
+<div class="highlight highlight-source-shell" dir="auto"><pre class="notranslate">curl -s -X POST <span class="pl-s"><span class="pl-pds">"</span>http://localhost:9000/annotate<span class="pl-pds">"</span></span> -H <span class="pl-s"><span class="pl-pds">"</span>Content-Type: application/json<span class="pl-pds">"</span></span> \
+  -d <span class="pl-s"><span class="pl-pds">'</span>[{"datasetName": "demo", "tableName": "films", "header": ["Title", "Place"],</span>
+<span class="pl-s">        "rows": [{"idRow": 1, "data": ["The Matrix", "USA"]}],</span>
+<span class="pl-s">        "lionConfig": {"mentionColumns": ["Title"], "modelName": "gemma2:2b"},</span>
+<span class="pl-s">        "retrieverConfig": {"numCandidates": 5}}]<span class="pl-pds">'</span></span>
+curl -s <span class="pl-s"><span class="pl-pds">"</span>http://localhost:9000/annotate/&lt;job_id&gt;<span class="pl-pds">"</span></span></pre></div>
+<p dir="auto"><code class="notranslate">GET /dataset/{dataset_id}/table/{table_id}</code> returns the latest job of a table with its predictions, page by page.</p>
 <h2 dir="auto"><strong>Other Information</strong></h2>
-<p dir="auto">n/a</p>
+<p dir="auto">Version in DataPACT: 0.1.0 (<a href="https://github.com/enRichMyData/lion_linker/releases/tag/v0.1.0">release</a>, PyPI <a href="https://pypi.org/project/lion-linker/0.1.0/" rel="nofollow"><code class="notranslate">lion-linker</code> 0.1.0</a>). Lion-Linker has not been developed further in DataPACT; see the <a href="./2nd%20Year%20Technical%20Release.md">2nd Year Technical Release</a>. <a href="https://github.com/DATAPACT/moose">Moose</a> extends its approach to ontology-aware annotation. Contact: Roberto Avogadro, SINTEF.</p>
 <h2 dir="auto"><strong>OpenAPI Specification</strong></h2>
-<p dir="auto">n/a</p>
+<p dir="auto">Served by the REST API at <code class="notranslate">http://localhost:9000/openapi.json</code> (Swagger UI at <code class="notranslate">/docs</code>); reference: <a href="https://github.com/enRichMyData/lion_linker/blob/v0.1.0/docs/api_reference.md">https://github.com/enRichMyData/lion_linker/blob/v0.1.0/docs/api_reference.md</a></p>
 <h2 dir="auto"><strong>Additional Links</strong></h2>
-<p dir="auto">n/a</p>
+<ul dir="auto">
+<li><a href="./User%20documentation.md">User documentation</a></li>
+<li><a href="./2nd%20Year%20Technical%20Release.md">2nd Year Technical Release</a></li>
+<li><a href="./2nd%20Year%20Release%20Summary.md">2nd Year Release Summary</a></li>
+</ul>

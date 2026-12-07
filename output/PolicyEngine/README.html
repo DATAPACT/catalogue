@@ -2,14 +2,36 @@
 <p>Powered by</p>
 <p><a href="https://dips.soton.ac.uk/#home" rel="nofollow"><img src="./images/UniSouthampton.png" alt="UoSLOGO" style="max-width: 100%;"></a></p>
 <h2><strong>General Description</strong></h2>
-<p>The Policy Engine provides a suite of functionality to inspect, process and use ODRL policies.</p>
+<p>The Policy Engine provides an integrated suite of functionalities to inspect, process and use ODRL policies.<br>
+The core components of the ODRL Engine are:</p>
+<ul>
+<li><strong>The OVAL Policy Evaluator</strong> A comprehensive and semantically-grounded ODRL Evaluator that supports both the Monitoring<br>
+and the Access Control scenarios and includes reasoning.
+<ul>
+<li>In <strong>Monitoring Mode</strong> it can parse CSV files<br>
+containing a log of events and compute whether such events comply or not with a given ODRL policy. A list of supported<br>
+features can be found <a href="documentation/evaluator_feature_support.md">here</a>.</li>
+<li>With its <strong>Access Control Mode</strong>, it can ingest an access<br>
+request and a policy and provides a report, based on configurable semantics, on whether the access request can be granted, and if yes, under which conditions.</li>
+</ul>
+</li>
+<li><strong>The DIPS ODRL Validator</strong> A utility validator that inspects ODRL files to determine if they are correct RDF files<br>
+containing syntactically correct ODRL files, using SHACL shapes for validation. Generates policy macro-statistics (e.g.<br>
+number and types of rules) if the ODRL file is valid, or else generates a SHACL validation report showing the validation<br>
+errors.</li>
+<li><strong>The DIPS ODRL Generator</strong> A generator of synthetic ODRL policies that can generate ODRL policies of any size based<br>
+on a large amount of configuration options.</li>
+<li><strong>The DIPS State of the World Generator</strong> A generator capable of creating synthetic logs of events of any size based<br>
+on a specific ODRL policy passed as input. The resulting State of the World objects, along with the policy used to<br>
+generate them, can be evaluated by the OVAL Evaluator.</li>
+</ul>
 <h2><strong>Main Goal/Functionalities</strong></h2>
 <p>Currently the following main functionalities are supported:</p>
 <ul>
-<li>Visualising an ODRL policy to inspect it</li>
 <li>Validating the correctness of an ODRL policy file against the specification</li>
 <li>Evaluating one or more ODRL policies against a State of the World (like an event log, or a data access request)</li>
 <li>Generating synthetic ODRL policies, and generating synthetic States of the World about policies to be used for testing purposes.</li>
+<li>Generating ODRL Profiles (ontologies) that contain domain-specific vocabulary compatible with this tool.</li>
 </ul>
 <h2><strong>Commercial Information</strong></h2>
 <markdown-accessiblity-table><table role="table">
@@ -30,9 +52,9 @@
 </table></markdown-accessiblity-table>
 <h2><strong>How To Install</strong></h2>
 <h3>Requirements</h3>
-<p>Python, rdflib, pyshacl, pandas</p>
+<p>Python, and Docker.</p>
 <h3>Detailed Steps</h3>
-<p>Currently the Policy Engine can be inported as a Python library to use its main functions. The code for the core functions of the Policy Engine can be found in the <code class="notranslate">PolicyEngineLibrary</code> subfolder.</p>
+<p>The most updated installation instructions can be found <a href="https://github.com/DATAPACT/ODRL-Engine/blob/main/README.md">here</a>.</p>
 <h2>Expected KPIs</h2>
 <markdown-accessiblity-table><table role="table">
 <thead>

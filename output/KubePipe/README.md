@@ -6,28 +6,33 @@
 </div>
 
 ## **General Description**
-KubePipe is a unified pipeline orchestration platform designed to bridge Kubeflow Pipelines and Argo Workflows with built-in GDPR compliance and sustainability awareness. It enables users to deploy, monitor, and manage ML pipelines across both orchestrators from a single interface, while automatically assessing privacy risks, injecting compliance controls, and tracking carbon footprint and energy consumption per pipeline run.
+KubePipe 0.2.0 is a control plane for Kubeflow Pipelines and Argo Workflows. From one API and web UI, an operator can submit a pipeline, check a stored ODRL policy, wait for a data-owner consent decision, and keep the policy, consent, compliance, and energy record with that run. Version 0.2.0 is the DataPACT end-of-year-2 release. Source: <https://github.com/DATAPACT/Kubepipe>.
 
 ## **Related Compliance Aspects**
-- GDPR Compliance (PII anonymization, data minimization, consent verification, pseudonymization)
-- Sustainability & Carbon-Aware Computing (ISO 23894, Green Software Foundation)
-- Risk Assessment (ISO/IEC 23894:2023 AI Risk Management)
+- Consent before execution, when `consent.enforce_on_execution` is enabled
+- ODRL access decisions through the DATAPACT ODRL-Engine
+- Structural GDPR control checks on workflow YAML. The score is name-based and is not a legal compliance certificate
+- Optional PII scan and anonymization utilities
+- Per-run energy and CO₂ records, labelled measured or estimated
 
 ## **Main Goal/Functionalities**
-- Unified management of Kubeflow Pipelines and Argo Workflows
-- Automatic GDPR compliance checking and one-click auto-injection of privacy controls
-- Consent management with full lifecycle (register, request, approve/reject/revoke, audit)
-- Per-run energy (kWh) and CO₂ (kg) tracking using real Kubernetes metrics
-- Runtime adaptation: time-shifting, region-shifting, dynamic resource scaling
-- Workflow validation, dry-run simulation, and Argo→KFP YAML conversion
-- React Web UI with real-time monitoring dashboard
+- One interface for Kubeflow Pipelines and Argo Workflows
+- A new consent request for each submission, with approve, reject, and revoke handling in Consent-Manager
+- ODRL evaluation before submit, and a state-of-the-world check after the run
+- Workflow admission checks and consent/policy gates injected into Argo workflows
+- Run catalog with stored JSON evidence
+- CarbonTracker measurements for local training when hardware counters are available; otherwise a labelled cluster estimate
+- Optional MLflow and OpenTelemetry pilots
+- React web UI
 
 ## **Architecture**
 The picture below shows the component in the DATAPACT architecture.
 ![KubePipe Architecture](./images/architecture.png)
 
+The running system is a React UI, a FastAPI service, and adapters for Kubeflow Pipelines and Argo. Consent-Manager and the ODRL-Engine stay separate services. KubePipe calls them; it does not replace them.
+
 ## **Component Definition**
-KubePipe is a purpose-built solution that streamlines ML pipeline orchestration with integrated compliance and sustainability features. At its core, it leverages Kubeflow Pipelines (KFP v2) and Argo Workflows (v3) as execution backends, abstracting both behind a unified REST API (48 endpoints) and React-based Web UI. The compliance engine analyzes pipeline YAML for 8 GDPR checks (PII anonymization, consent verification, data minimization, pseudonymization, security contexts, audit logging, data retention, access controls) and can auto-inject missing controls. The sustainability engine measures per-run energy consumption using a SOTA model based on Strubell et al. (2019) with actual Kubernetes metrics-server data and region-specific carbon intensity factors, enabling carbon-aware scheduling decisions.
+KubePipe sits in front of Kubeflow Pipelines (v2 client) and Argo Workflows. It checks identity, workflow safety, the selected ODRL policy, and the consent request for that submission before it contacts the cluster. Approval in Consent-Manager releases the queued submission. The API then stores pre-run and post-run evidence next to the run. Cluster energy is an estimate unless CarbonTracker or Kepler supplies a measurement.
 
 ## **Screenshots**
 ![KubePipe Dashboard](./images/dashboard.png)
@@ -36,76 +41,103 @@ KubePipe is a purpose-built solution that streamlines ML pipeline orchestration 
 
 | Organisation(s) | License Nature | License |
 |------------------|----------------|---------|
-| University of Innsbruck | Open Source | TBD |
+| University of Innsbruck | Not yet selected | Not yet selected |
 
 ## **Expected KPIs**
 
 | What (Types) | How (Process) | Values |
 |---|---|---|
-| Unified ML pipeline orchestration (KFP + Argo) with GDPR compliance checks and auto-injection,  and carbon-aware sustainability tracking | Analyzes pipeline YAML for 8 GDPR checks, auto-injects missing controls; measures per-run energy using SOTA model (Strubell et al. 2019) with real K8s metrics + regional carbon intensity; gates execution on consent status | Compliance: 0–100 score (≥90 Excellent, <40 Critical). Energy: per-run kWh + kg CO₂. Standards: ISO 23894, Green Software Foundation. API: 48 endpoints. |
+| Unified submit path for KFP and Argo with consent and ODRL checks | With enforcement on, a run stays queued until the bound consent request is approved and the policy decision allows it | Version 0.2.0. API at http://127.0.0.1:8001. Compliance score is structural. Energy is per-run kWh and kg CO₂, labelled estimated or measured. |
 
 ## **Related Project Links**
 
 | Project Links |
 |---|
 | Software GitHub Repository --> KubePipe <https://github.com/DATAPACT/Kubepipe> |
+| DATAPACT Consent-Manager and ODRL-Engine are separate services started from `integration/start.sh` in this repository. Their source is not part of the KubePipe package. |
+| DataPACT project <https://cordis.europa.eu/project/id/101189771> |
 
 ## **How To Install**
 
 ### Prerequisites
 - Python 3.10+ with [uv](https://github.com/astral-sh/uv)
-- Node.js 18+ (for Web UI)
-- Docker & Minikube (for Kubernetes features)
+- Node.js 18+ for the web UI
+- Docker and kubectl
+- A local Kubernetes runtime: Minikube, kind, k3d, k3s, or Docker Desktop. An existing kubeconfig also works. `start_all.sh` installs Kubeflow Pipelines and Argo only on a local cluster when those namespaces are missing. It does not install them on a remote cluster.
+- On Windows, Git Bash or WSL
 
 ### Detailed Steps
 
 ```bash
 git clone https://github.com/DATAPACT/Kubepipe.git
 cd Kubepipe
-python3 setup.py
-# — or —
 bash scripts/start_all.sh
+```
+
+On Windows:
+
+```powershell
+powershell -File scripts/start_all.ps1
+```
+
+`start_all.sh` starts the API and UI. On a local cluster it installs Kubeflow Pipelines and Argo Workflows when those namespaces are missing, copies Kubeflow MinIO artifact credentials into the Argo namespace, and installs metrics-server. When Docker is available it starts Keycloak if that container is not already present.
+
+Stop the API, UI, KubePipe port-forwards, and Keycloak. A local Minikube, kind, k3d, or k3s cluster is stopped as well. Docker Desktop Kubernetes is left running.
+
+```bash
+bash scripts/stop_all.sh
+# leave the cluster up:
+STOP_CLUSTER=false bash scripts/stop_all.sh
 ```
 
 | Service | URL |
 |---------|-----|
 | Backend API | http://127.0.0.1:8001 |
 | Web UI | http://localhost:3000 |
+| Kubeflow Pipelines | http://127.0.0.1:8080 |
 | Argo Server | https://localhost:2746 |
-| MinIO Console | http://localhost:9001 |
+| MinIO | http://127.0.0.1:9000 |
+| Keycloak | http://localhost:8085 |
 
-For accurate energy and carbon measurements, install the Kubernetes metrics-server:
+Version 0.2.0 is reported by `GET /api/v1/health/live`.
 
-```bash
-kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml
-```
+For a cluster install, `deploy/kubernetes/kubepipe.yaml` is a starting manifest. Replace every `REPLACE_ME` value and create the `kubepipe-env` Secret before applying it. That manifest is not a turnkey production install.
+
+Consent-Manager and the ODRL-Engine are not started by `start_all.sh`. Start them with `integration/start.sh`, then set:
+
+- `DATAPACT_POLICY_URL` to the ODRL-Engine base URL. No token is required. The engine must expose `POST /evaluate_access_request` and `POST /evaluate_policy_on_sotw`.
+- `DATAPACT_CONSENT_URL` and `DATAPACT_CONSENT_TOKEN` for Consent-Manager. In production, the API token is required. A URL alone does not approve consent.
 
 ## **How To Use**
+
+Open http://localhost:3000. Upload a workflow YAML, submit a run, and approve the new consent request in Consent-Manager. KubePipe then submits that queued run. A denied policy does not reach the cluster.
 
 ### Argo Workflows
 
 ```bash
-kubepipe argo-deploy examples/argo/hello-world.yaml   # Deploy
-kubepipe argo-status <workflow-name>                   # Status
-kubepipe argo-list                                     # List all
-kubepipe argo-delete <workflow-name>                   # Delete
+kubepipe argo-deploy examples/argo/hello-world.yaml
+kubepipe argo-status <workflow-name>
+kubepipe argo-list
+kubepipe argo-delete <workflow-name>
 ```
 
 ### Kubeflow Pipelines
 
 ```bash
-kubectl -n kubeflow port-forward svc/ml-pipeline 8888:8888
-
 curl -X POST http://127.0.0.1:8001/api/v1/execute \
   -H 'Content-Type: application/json' \
   -d '{"pipeline_id":"demo","environment":"dev","parameters":{}}'
 ```
+
+`start_all.sh` forwards Kubeflow to `http://127.0.0.1:8080`.
 
 ### Argo → Kubeflow Conversion
 
 ```bash
 uv run python demo_converter.py
 ```
+
+Conversion covers a restricted direct-container subset. It does not claim full semantic equivalence for every Argo feature.
 
 ### Configuration
 
@@ -114,43 +146,43 @@ uv run python demo_converter.py
 execution:
   mode: "mock"  # mock | kfp
   kfp_host: "http://127.0.0.1:8080"
+
+consent:
+  enforce_on_execution: true
 ```
 
 ## **Other Information**
 
 ### Documentation
-- [UI Guide](docs/UI_GUIDE.md)
-- [Runtime Adaptation](docs/RUNTIME_ADAPTATION.md)
-- [Service Monitoring](docs/SERVICE_MONITORING.md)
-- [Validation & Compliance](docs/VALIDATION_AND_COMPLIANCE.md)
-- [Troubleshooting](docs/TROUBLESHOOTING.md)
+- [User documentation](User%20documentation.md)
+- [2nd year technical release](2nd%20Year%20Technical%20Release.md)
+- [2nd year release summary](2nd%20Year%20Release%20Summary.md)
+- [UI guide](UI_GUIDE.md)
+- [Consent and policy walkthrough](CONSENT_AND_POLICY_WALKTHROUGH.md)
+- [Troubleshooting](TROUBLESHOOTING.md)
 
 ### Contact
 **University of Innsbruck**
-- 📧 rajashekar.kolichala@uibk.ac.at
-- 📧 radu.prodan@uibk.ac.at
+- rajashekar.kolichala@uibk.ac.at
+- radu.prodan@uibk.ac.at
 
 ### Acknowledgments
-Funded by Horizon Europe (grant 101189771, DataPACT)
+The development and integration of this tool was funded by the DataPACT project, EC Horizon Europe Grant Agreement No. 101189771 (https://cordis.europa.eu/project/id/101189771).
 
 ## **OpenAPI Specification**
 
+Interactive API docs: http://127.0.0.1:8001/docs
+
 | Endpoint | Method | Description |
 |----------|--------|-------------|
-| `/api/v1/execute` | POST | Execute KFP pipeline |
+| `/api/v1/health/live` | GET | Liveness, includes version |
+| `/api/v1/execute` | POST | Execute a KFP pipeline |
 | `/api/v1/runs/{id}` | GET | Get run status |
-| `/api/v1/argo/deploy` | POST | Deploy Argo workflow |
+| `/api/v1/argo/deploy` | POST | Deploy an Argo workflow |
 | `/api/v1/argo/workflows` | GET | List workflows |
 | `/api/v1/workflows/validate` | POST | Validate workflow YAML |
-| `/api/v1/workflows/dry-run` | POST | Dry-run with resource estimates |
-| `/api/v1/workflows/compliance-check` | POST | GDPR compliance analysis |
-| `/api/v1/adaptation/carbon-forecast` | GET | Carbon intensity forecast |
-| `/api/v1/adaptation/analyze` | POST | Analyze adaptation opportunities |
-| `/api/v1/adaptation/apply` | POST | Apply runtime adaptations |
-| `/api/v1/metrics/status` | GET | Check metrics-server status |
-| `/api/v1/metrics/cluster` | GET | Real-time cluster metrics |
-
-Interactive API docs available at: http://127.0.0.1:8001/docs
+| `/api/v1/workflows/compliance-check` | POST | Structural GDPR check |
+| `/api/v1/workflows/estimate` | POST | Estimate workflow resources |
 
 ## **Additional Links**
 

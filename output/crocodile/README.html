@@ -81,14 +81,58 @@
 </tbody>
 </table></markdown-accessiblity-table>
 <h2 dir="auto"><strong>How To Install</strong></h2>
-<p dir="auto">See the external repository for installation instructions: <a href="https://github.com/enRichMyData/crocodile">https://github.com/enRichMyData/crocodile</a></p>
+<p dir="auto">Crocodile is a Python library (Python 3.9 or newer). It needs a MongoDB instance and an entity retrieval service compatible with LamAPI.</p>
 <h3 dir="auto">Detailed steps</h3>
-<p dir="auto">See the external repository README and docs: <a href="https://github.com/enRichMyData/crocodile">https://github.com/enRichMyData/crocodile</a></p>
+<ol dir="auto">
+<li>Install the package from PyPI:
+<div class="highlight highlight-source-shell" dir="auto"><pre class="notranslate">pip install crocodile-linker==0.1.1
+<span class="pl-c"><span class="pl-c">#</span> optional FastAPI app dependencies</span>
+pip install <span class="pl-s"><span class="pl-pds">'</span>crocodile-linker[app]==0.1.1<span class="pl-pds">'</span></span></pre></div>
+Or install the same version from source:
+<div class="highlight highlight-source-shell" dir="auto"><pre class="notranslate">git clone https://github.com/enRichMyData/crocodile.git
+<span class="pl-c1">cd</span> crocodile
+git checkout v0.1.1
+pip install -e <span class="pl-c1">.</span></pre></div>
+</li>
+<li>Download the spaCy model:
+<div class="highlight highlight-source-shell" dir="auto"><pre class="notranslate">python -m spacy download en_core_web_sm</pre></div>
+</li>
+<li>Start MongoDB, for example <code class="notranslate">docker run -d -p 27017:27017 mongo</code>, or use the <code class="notranslate">docker-compose.yml</code> of the upstream repository.</li>
+<li>Create a <code class="notranslate">.env</code> file with the entity retrieval service:
+<div class="highlight highlight-source-ini" dir="auto"><pre class="notranslate"><span class="pl-k">ENTITY_RETRIEVAL_ENDPOINT</span>=https://lamapi.hel.sintef.cloud/lookup/entity-retrieval
+<span class="pl-k">ENTITY_RETRIEVAL_TOKEN</span>=&lt;your token&gt;</pre></div>
+</li>
+</ol>
 <h2 dir="auto"><strong>How To Use</strong></h2>
-<p dir="auto">See usage instructions in the external repository: <a href="https://github.com/enRichMyData/crocodile">https://github.com/enRichMyData/crocodile</a></p>
+<p dir="auto">From the command line:</p>
+<div class="highlight highlight-source-shell" dir="auto"><pre class="notranslate">python3 -m crocodile.cli \
+  --croco.input_csv tables/imdb_top_1000.csv \
+  --croco.entity_retrieval_endpoint <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$ENTITY_RETRIEVAL_ENDPOINT</span><span class="pl-pds">"</span></span> \
+  --croco.entity_retrieval_token <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$ENTITY_RETRIEVAL_TOKEN</span><span class="pl-pds">"</span></span> \
+  --croco.mongo_uri <span class="pl-s"><span class="pl-pds">"</span>localhost:27017<span class="pl-pds">"</span></span></pre></div>
+<p dir="auto">From Python:</p>
+<div class="highlight highlight-source-python" dir="auto"><pre class="notranslate"><span class="pl-k">import</span> <span class="pl-s1">os</span>
+<span class="pl-k">import</span> <span class="pl-s1">pandas</span> <span class="pl-k">as</span> <span class="pl-s1">pd</span>
+<span class="pl-k">from</span> <span class="pl-s1">crocodile</span> <span class="pl-k">import</span> <span class="pl-v">Crocodile</span>
+
+<span class="pl-s1">df</span> <span class="pl-c1">=</span> <span class="pl-s1">pd</span>.<span class="pl-c1">read_csv</span>(<span class="pl-s">"./tables/imdb_top_1000.csv"</span>)
+<span class="pl-s1">croco</span> <span class="pl-c1">=</span> <span class="pl-en">Crocodile</span>(
+    <span class="pl-s1">input_csv</span><span class="pl-c1">=</span><span class="pl-s1">df</span>,
+    <span class="pl-s1">dataset_name</span><span class="pl-c1">=</span><span class="pl-s">"cinema"</span>,
+    <span class="pl-s1">table_name</span><span class="pl-c1">=</span><span class="pl-s">"imdb"</span>,
+    <span class="pl-s1">entity_retrieval_endpoint</span><span class="pl-c1">=</span><span class="pl-s1">os</span>.<span class="pl-c1">environ</span>[<span class="pl-s">"ENTITY_RETRIEVAL_ENDPOINT"</span>],
+    <span class="pl-s1">entity_retrieval_token</span><span class="pl-c1">=</span><span class="pl-s1">os</span>.<span class="pl-c1">environ</span>[<span class="pl-s">"ENTITY_RETRIEVAL_TOKEN"</span>],
+    <span class="pl-s1">return_dataframe</span><span class="pl-c1">=</span><span class="pl-c1">True</span>,
+)
+<span class="pl-s1">result_df</span> <span class="pl-c1">=</span> <span class="pl-s1">croco</span>.<span class="pl-c1">run</span>()</pre></div>
+<p dir="auto">Column types (named entity, literal, ignored) and the other options are described in the <a href="https://github.com/enRichMyData/crocodile#usage">upstream README</a>.</p>
 <h2 dir="auto"><strong>Other Information</strong></h2>
-<p dir="auto">n/a</p>
+<p dir="auto">Version in DataPACT: 0.1.1 (<a href="https://github.com/enRichMyData/crocodile/releases/tag/v0.1.1">release</a>, PyPI <a href="https://pypi.org/project/crocodile-linker/0.1.1/" rel="nofollow"><code class="notranslate">crocodile-linker</code> 0.1.1</a>). Contact: Roberto Avogadro, SINTEF. Crocodile has not been developed further in DataPACT; see the <a href="./2nd%20Year%20Technical%20Release.md">2nd Year Technical Release</a>.</p>
 <h2 dir="auto"><strong>OpenAPI Specification</strong></h2>
 <p dir="auto">n/a</p>
 <h2 dir="auto"><strong>Additional Links</strong></h2>
-<p dir="auto">n/a</p>
+<ul dir="auto">
+<li><a href="./User%20documentation.md">User documentation</a></li>
+<li><a href="./2nd%20Year%20Technical%20Release.md">2nd Year Technical Release</a></li>
+<li><a href="./2nd%20Year%20Release%20Summary.md">2nd Year Release Summary</a></li>
+</ul>

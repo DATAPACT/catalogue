@@ -11,7 +11,7 @@
     </marker>
   </defs>
 
-  <text x="24" y="32" class="title">Lion-Linker (Placeholder Architecture)</text>
+  <text x="24" y="32" class="title">Lion-Linker Architecture</text>
 
   <rect x="40" y="80" width="220" height="80" class="box" />
   <text x="60" y="115" class="text">Tabular Input</text>

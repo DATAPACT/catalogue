@@ -134,6 +134,8 @@ local demo.</p>
 <h2 dir="auto"><strong>Component Definition</strong></h2>
 <p dir="auto">inLUMEN's core functions are provided by agents that use language models to help with pipeline design, translating high-level business-level intents to pure AI/data pipeline design choices. inLUMEN agents reason on user intents and context, draw pipeline steps, and give recommendations according to compliance information provided by the user or via tool integrations. They can also help generate deployment artifacts, making pipelines deployable. The chat dialog window enables human-machine interactions to co-design pipelines. inLUMEN integrates with external DATAPACT tools through public workflow and artifact APIs.</p>
 <p dir="auto"><a target="_blank" rel="noopener noreferrer" href="./images/conceptual_diagram_datapact_lumen.png"><img src="./images/conceptual_diagram_datapact_lumen.png" alt="inLUMEN Architecture" style="max-width: 100%;"></a></p>
+<h2 dir="auto"><strong>Screenshots</strong></h2>
+<p dir="auto"><a target="_blank" rel="noopener noreferrer" href="./images/inlumen-editor.jpg"><img src="./images/inlumen-editor.jpg" alt="The inLUMEN pipeline editor" style="max-width: 100%;"></a></p>
 <h2 dir="auto"><strong>Commercial Information</strong></h2>
 <markdown-accessiblity-table><table role="table">
 <thead>
@@ -373,9 +375,13 @@ service then runs with Hugging Face and Transformers offline modes enabled, so a
 pipeline run cannot stall on a model-hub download. Set <code class="notranslate">HF_TOKEN</code> in the shell<br>
 that launches <code class="notranslate">docker compose up</code>; it is used only by model prefetch.</p>
 <p dir="auto">In-app Dagster runs also prefetch missing reviewed Hugging Face model revisions<br>
-before local inference. Their persistent caches are created on demand as<br>
-<code class="notranslate">&lt;INLUMEN_MODEL_STORE_VOLUME&gt;-ws-&lt;workspace digest&gt;</code> and reused by subsequent<br>
-runs in that workspace. The main codegen service does not need a model-volume<br>
+before local inference. The snapshots go into one persistent volume,<br>
+<code class="notranslate">&lt;INLUMEN_MODEL_STORE_VOLUME&gt;</code>, shared by all workspaces, so a pinned model is<br>
+downloaded once per deployment. The prefetch runs in a fixed image<br>
+(<code class="notranslate">inlumen-model-prefetch</code>, built on first use, or <code class="notranslate">INLUMEN_MODEL_PREFETCH_IMAGE</code>)<br>
+rather than in the pipeline image, so no Task dependency can write to the shared<br>
+store; pipeline runs mount it read-only. <code class="notranslate">INLUMEN_MODEL_STORE_SCOPE=workspace</code><br>
+keeps a store per workspace instead (<code class="notranslate">&lt;INLUMEN_MODEL_STORE_VOLUME&gt;-ws-&lt;workspace digest&gt;</code>). The main codegen service does not need a model-volume<br>
 mount. The unsuffixed <code class="notranslate">inlumen_model_store</code> volume belongs to standalone exported<br>
 bundles; deleting it causes those bundles to download their models again.</p>
 <p dir="auto">The Run tab uses the durable background execution control plane described in<br>
@@ -489,7 +495,7 @@ curl -X POST http://localhost:5000/simple_chat \
 </ul>
 <p dir="auto">The gateway API does not expose MinIO credentials. When file access is available through MinIO, responses contain temporary signed URLs only.</p>
 <h2 dir="auto"><strong>Other Information</strong></h2>
-<p dir="auto">The current release is 1.0.0, the first stable version, released on 2026-11-29 (<a href="./releases/v1.0.0/release-notes.md">release notes</a>). What 1.x keeps stable and which releases get security fixes is in the <a href="./support-policy.md">support and versioning policy</a>; known limits are in the <a href="./releases/v1.0.0-rc.1/release-notes.md#known-limits">release notes of the release candidate</a>, and what was not verified is in the <a href="./releases/v1.0.0/release-notes.md#not-verified-in-this-release">release notes of 1.0.0</a>.</p>
+<p dir="auto">The current release is 1.0.2, released on 2026-12-03 (<a href="../CHANGELOG.md">changelog</a>), a patch release of 1.0.0, the first stable version, released on 2026-11-29 (<a href="./releases/v1.0.0/release-notes.md">release notes</a>). The DataPACT end-of-year 2 release notes are the <a href="./2nd%20Year%20Technical%20Release.md">2nd Year Technical Release</a> and the <a href="./2nd%20Year%20Release%20Summary.md">2nd Year Release Summary</a>; the user documentation is listed in <a href="./User%20documentation.md">User documentation</a>. What 1.x keeps stable and which releases get security fixes is in the <a href="./support-policy.md">support and versioning policy</a>; known limits are in the <a href="./releases/v1.0.0-rc.1/release-notes.md#known-limits">release notes of the release candidate</a>, and what was not verified is in the <a href="./releases/v1.0.0/release-notes.md#not-verified-in-this-release">release notes of 1.0.0</a>.</p>
 <h2 dir="auto"><strong>OpenAPI Specification</strong></h2>
 <p dir="auto">The live OpenAPI 3 schema is available at <code class="notranslate">http://localhost:5000/openapi.json</code> with bearer authentication. The schema is the source used by Swagger UI at <code class="notranslate">http://localhost:5000/docs</code>.</p>
 <h2 dir="auto"><strong>Additional Links</strong></h2>
@@ -497,4 +503,5 @@ curl -X POST http://localhost:5000/simple_chat \
 <li><a href="./index.md">Documentation index</a>: all pages in <code class="notranslate">docs/</code>, by topic</li>
 <li><a href="./repository-structure.md">Repository structure</a>: what each folder holds and where a new file goes</li>
 <li><a href="./releases/README.md">Release records</a>: release notes and verification records of each release</li>
+<li><a href="./User%20documentation.md">User documentation</a>, <a href="./2nd%20Year%20Technical%20Release.md">2nd Year Technical Release</a> and <a href="./2nd%20Year%20Release%20Summary.md">2nd Year Release Summary</a>: the DataPACT end-of-year 2 release</li>
 </ul>
