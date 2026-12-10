@@ -68,7 +68,7 @@ tools:
     branch: "main"
     readme_path: "docs/README.md"
     docs_root: "docs"
-  - repo: "Consent-Manager"
+  - repo: "Consent-Manager-DataPACT-documentation"
     mainfile: "README.html"
     name: "Consent Manager"
     category: "PolicyR"
