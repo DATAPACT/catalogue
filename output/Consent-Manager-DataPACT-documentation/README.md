@@ -83,5 +83,6 @@ The project should now be running locally.
 | 1) Engagement and satisfaction with consent manager; 2) Scalability of supporting/reviewing/editing consent |1) Questionnaire for pilot users of the consent manager; 2) Experiment with synthetic data, and policies with different permission requests and users. | 1) ≥5/7 Likert scale rating in user satisfaction with usability of the tool, the ease to accept and/or revoke consent, and the ease to understand the policy clauses; 2) Support >20 concurrent consent requests/updates with >20 different users over policies of average size (>5 rules) |
 
 Progress towards KPIs:
+* 01/12/2026: achieved KPI 2) by successfully  testing 20 concurrent executions within a 5 seconds time frame
 * 04/03/2026: 1) resolved stability issues 2) created dataset of 20 consent policies of average size
 * 03/12/2026: 1) improved usability and added functionalities 2) created automated tests to send policies to multiple (>20) users.
