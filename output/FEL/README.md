@@ -11,11 +11,22 @@
 ## **Related Compliance aspects**
 - Fairness of ML-based decisions
 
+> **Note:** FEL is a research-based tool. It optimises one fairness notion (statistical/demographic parity) and reports fairness metrics. It does **not guarantee** that a model is fair or compliant with any regulation, and its results must be reviewed by a qualified person.
+
 ## **Top Features**
 - Declarative representation of constraints: no need to modify the loss function
 - Compositionality: can be generalised to different fairness definitions
 - Actively control the level of fairness
 - No need to transpose the definition into a metric
+
+New in release v2.0.0:
+
+- **Use your own dataset**: command-line training and inference on any numeric CSV, set up through a YAML configuration file
+- **Fairness on or off**: the fairness axiom can be disabled to train a baseline model for comparison
+- **Two inference modes**: evaluation on labelled data, or prediction only on unlabelled data
+- **Metric plots**: accuracy, Demographic Parity and Equalized Odds metrics during training, and per-group confusion matrices, selection rates and TPR/FPR
+- **Saved outputs**: trained model, predictions (CSV) and plots in the `models/` folder
+- **User guide**: [user_guide.pdf](./user_guide.pdf)
 
 
 
@@ -23,12 +34,15 @@
 ## **Setup Instructions**
 
 **1. Prerequisites**
-1. Install Docker
-2. Create a YAML config file (example: `./config.yaml`)
-3. Prepare a CSV dataset with headers
+1. Install Git and Docker
+2. The documented run command uses an NVIDIA GPU (`--gpus all`), which needs the NVIDIA Container Toolkit
+3. Prepare a CSV dataset with a header row and only numerical values
+4. Create a YAML config file (example: `config.yaml` in the repository)
 
-**2. Build the Docker image**
+**2. Get the code and build the Docker image**
 ```bash
+$ git clone https://github.com/unimib-datAI/FEL.git
+$ cd FEL
 $ docker build -t my_env .
 ```
 
@@ -51,6 +65,12 @@ $ python src/inference.py --config ./config.yaml --dataset ./datasets/compas.csv
 ```bash
 $ python src/inference.py --config ./config.yaml --dataset ./datasets/compas.csv --model ./models/kb.npz --no-gt
 ```
+
+Run all commands from the root folder of the repository.
+
+Training outputs:
+- `models/kb.npz` (trained model)
+- `models/test_metrics.png` and `models/test_group_metrics.png`
 
 Inference outputs:
 - `models/predictions.csv` (always)
@@ -76,8 +96,10 @@ The required YAML file need to specify the following parameters:
 - **p_mean**: Quantifier aggregation parameter:
   - Options: [1,3,5,7]
 - **aggregator_deviation**: Deviation control in aggregator 
-- **fairness_weight**: Weight of fairness axioms wrt classification axioms.
-  - Options: [1...3]: A value of 1 gives fairness and classification axioms equal weight, while 3 assigns 3x times importance to fairness satisfiability.
+
+### Fairness Configuration
+- **enabled**: `true` to train with the fairness axiom, `false` to train a standard classifier (baseline)
+- **weight**: Weight of the fairness axiom with respect to the classification axioms. It must be greater than 0 when fairness is enabled. A value of 1 gives fairness and classification axioms equal weight, while 3 gives fairness three times the importance
 
 ### Training Configuration
 - **epochs**: Number of training iterations
@@ -95,7 +117,7 @@ The choice of favourable/unfavourable labels is crucial:
 
 | Organisation (s) | License Nature | License |
 |------------------|----------------|---------|
-| University of Milano-Bicocca  | Open Source | Apache-2.0 |
+| University of Milano-Bicocca (datAI Lab) | Open Source | Apache-2.0 |
 
 ## **Expected KPIs**
 
@@ -108,6 +130,9 @@ The choice of favourable/unfavourable labels is crucial:
 | Project Links |
 | ------------- | 	
 | Software GitHub Repository --> [github.com/unimib-datAI/FEL](https://github.com/unimib-datAI/FEL)
+| Current release --> [v2.0.0](https://github.com/unimib-datAI/FEL/releases/tag/v2.0.0) (end of year 2)
+| Release notes --> [2nd Year Technical Release](./2nd%20Year%20Technical%20Release.md), [2nd Year Release Summary](./2nd%20Year%20Release%20Summary.md)
+| User documentation --> [User documentation](./User%20documentation.md)
 
 
 ## **Cite this Work**

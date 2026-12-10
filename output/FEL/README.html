@@ -15,6 +15,9 @@
 <ul dir="auto">
 <li>Fairness of ML-based decisions</li>
 </ul>
+<blockquote>
+<p dir="auto"><strong>Note:</strong> FEL is a research-based tool. It optimises one fairness notion (statistical/demographic parity) and reports fairness metrics. It does <strong>not guarantee</strong> that a model is fair or compliant with any regulation, and its results must be reviewed by a qualified person.</p>
+</blockquote>
 <h2 dir="auto"><strong>Top Features</strong></h2>
 <ul dir="auto">
 <li>Declarative representation of constraints: no need to modify the loss function</li>
@@ -22,15 +25,27 @@
 <li>Actively control the level of fairness</li>
 <li>No need to transpose the definition into a metric</li>
 </ul>
+<p dir="auto">New in release v2.0.0:</p>
+<ul dir="auto">
+<li><strong>Use your own dataset</strong>: command-line training and inference on any numeric CSV, set up through a YAML configuration file</li>
+<li><strong>Fairness on or off</strong>: the fairness axiom can be disabled to train a baseline model for comparison</li>
+<li><strong>Two inference modes</strong>: evaluation on labelled data, or prediction only on unlabelled data</li>
+<li><strong>Metric plots</strong>: accuracy, Demographic Parity and Equalized Odds metrics during training, and per-group confusion matrices, selection rates and TPR/FPR</li>
+<li><strong>Saved outputs</strong>: trained model, predictions (CSV) and plots in the <code class="notranslate">models/</code> folder</li>
+<li><strong>User guide</strong>: <a href="./user_guide.pdf">user_guide.pdf</a></li>
+</ul>
 <h2 dir="auto"><strong>Setup Instructions</strong></h2>
 <p dir="auto"><strong>1. Prerequisites</strong></p>
 <ol dir="auto">
-<li>Install Docker</li>
-<li>Create a YAML config file (example: <code class="notranslate">./config.yaml</code>)</li>
-<li>Prepare a CSV dataset with headers</li>
+<li>Install Git and Docker</li>
+<li>The documented run command uses an NVIDIA GPU (<code class="notranslate">--gpus all</code>), which needs the NVIDIA Container Toolkit</li>
+<li>Prepare a CSV dataset with a header row and only numerical values</li>
+<li>Create a YAML config file (example: <code class="notranslate">config.yaml</code> in the repository)</li>
 </ol>
-<p dir="auto"><strong>2. Build the Docker image</strong></p>
-<div class="highlight highlight-source-shell" dir="auto"><pre class="notranslate">$ docker build -t my_env <span class="pl-c1">.</span></pre></div>
+<p dir="auto"><strong>2. Get the code and build the Docker image</strong></p>
+<div class="highlight highlight-source-shell" dir="auto"><pre class="notranslate">$ git clone https://github.com/unimib-datAI/FEL.git
+$ <span class="pl-c1">cd</span> FEL
+$ docker build -t my_env <span class="pl-c1">.</span></pre></div>
 <p dir="auto"><strong>3. Run the container</strong></p>
 <div class="highlight highlight-source-shell" dir="auto"><pre class="notranslate">$ docker run --gpus all -it -v <span class="pl-s"><span class="pl-pds">$(</span>pwd<span class="pl-pds">)</span></span>:/home/developer/ -w /home/developer my_env bash</pre></div>
 <p dir="auto"><strong>4. Inside the container</strong></p>
@@ -40,6 +55,12 @@
 <div class="highlight highlight-source-shell" dir="auto"><pre class="notranslate">$ python src/inference.py --config ./config.yaml --dataset ./datasets/compas.csv --model ./models/kb.npz</pre></div>
 <p dir="auto"><strong>Run inference on data without ground truth</strong>:</p>
 <div class="highlight highlight-source-shell" dir="auto"><pre class="notranslate">$ python src/inference.py --config ./config.yaml --dataset ./datasets/compas.csv --model ./models/kb.npz --no-gt</pre></div>
+<p dir="auto">Run all commands from the root folder of the repository.</p>
+<p dir="auto">Training outputs:</p>
+<ul dir="auto">
+<li><code class="notranslate">models/kb.npz</code> (trained model)</li>
+<li><code class="notranslate">models/test_metrics.png</code> and <code class="notranslate">models/test_group_metrics.png</code></li>
+</ul>
 <p dir="auto">Inference outputs:</p>
 <ul dir="auto">
 <li><code class="notranslate">models/predictions.csv</code> (always)</li>
@@ -78,11 +99,11 @@
 </ul>
 </li>
 <li><strong>aggregator_deviation</strong>: Deviation control in aggregator</li>
-<li><strong>fairness_weight</strong>: Weight of fairness axioms wrt classification axioms.
-<ul dir="auto">
-<li>Options: [1...3]: A value of 1 gives fairness and classification axioms equal weight, while 3 assigns 3x times importance to fairness satisfiability.</li>
 </ul>
-</li>
+<h3 dir="auto">Fairness Configuration</h3>
+<ul dir="auto">
+<li><strong>enabled</strong>: <code class="notranslate">true</code> to train with the fairness axiom, <code class="notranslate">false</code> to train a standard classifier (baseline)</li>
+<li><strong>weight</strong>: Weight of the fairness axiom with respect to the classification axioms. It must be greater than 0 when fairness is enabled. A value of 1 gives fairness and classification axioms equal weight, while 3 gives fairness three times the importance</li>
 </ul>
 <h3 dir="auto">Training Configuration</h3>
 <ul dir="auto">
@@ -114,7 +135,7 @@
 </thead>
 <tbody>
 <tr>
-<td>University of Milano-Bicocca</td>
+<td>University of Milano-Bicocca (datAI Lab)</td>
 <td>Open Source</td>
 <td>Apache-2.0</td>
 </tr>
@@ -152,6 +173,15 @@
 <tbody>
 <tr>
 <td>Software GitHub Repository --&gt; <a href="https://github.com/unimib-datAI/FEL">github.com/unimib-datAI/FEL</a></td>
+</tr>
+<tr>
+<td>Current release --&gt; <a href="https://github.com/unimib-datAI/FEL/releases/tag/v2.0.0">v2.0.0</a> (end of year 2)</td>
+</tr>
+<tr>
+<td>Release notes --&gt; <a href="./2nd%20Year%20Technical%20Release.md">2nd Year Technical Release</a>, <a href="./2nd%20Year%20Release%20Summary.md">2nd Year Release Summary</a></td>
+</tr>
+<tr>
+<td>User documentation --&gt; <a href="./User%20documentation.md">User documentation</a></td>
 </tr>
 </tbody>
 </table></markdown-accessiblity-table>

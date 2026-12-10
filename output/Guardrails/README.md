@@ -109,8 +109,8 @@ TBD-->
 
 | Project Links                                                            |
 | ------------------------------------------------------------------------ |
-| **Software GitHub Repository** → JSI Guardrails `<in progress>` |
-| **Progress GitHub Project** → `<in progress>`          |
+| **Software GitHub Repository** → JSI Guardrails `<https://github.com/E3-JSI/JSI-guardrails>`, in progress (currently private) |
+| **Progress GitHub Project** → `<https://github.com/E3-JSI/JSI-guardrails>`, in progress (currently private)        |
 
 For deploy/access please send an email to Inna Novalija (inna.koval@jsi.si)
 

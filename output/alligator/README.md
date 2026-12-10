@@ -1,82 +1,65 @@
 # Alligator
 
-Powered by
+<img src="./images/UNIMIB-logo.png" alt="UniMiB Logo" width="100"/>
 
-[<img src="./images/UNIMIB-logo.png" alt="UniMiB Logo" width="100"/>](https://www.unimib.it/)
+**Alligator** is a tool for semantic table interpretation and entity linking over tabular data.
 
-## **General Description**
-Alligator is a tool for semantic table interpretation (STI).
+## About This Repository
 
-It analyzes tabular data by linking content cells to entities, classifying column content as entity names or literals, and associating column types and properties with a reference knowledge graph (KG) such as Wikidata or DBpedia.
+This is a documentation repository for **Alligator**. The main development happens at:  
+👉 **[Main Repository: github.com/unimib-datAI/alligator-emd](https://github.com/unimib-datAI/alligator-emd)**
 
-By enriching tables with explicit semantic annotations, Alligator facilitates data integration, interoperability, and reuse in semantic and knowledge-based applications.
+For installation, usage, contributing, and technical details, please refer to the main repository.
 
-## **Related Compliance Aspects**
-- Scalable knowledge-graph-based annotation of tabular data
-- Pipeline component for semantic data enrichment
+## Overview
 
-## **Main Goal/Functionalities**
-- Perform cell-level semantic annotation using a two-stage ranking ML model
-- Detect and link column types at schema level
-- Detect and link column properties at schema level
-- Perform entity matching and linking for cell content reconciliation
+Alligator provides efficient and scalable entity linking capabilities for tabular data, designed to:
 
-## **Architecture**
-Alligator takes as input a tabular dataset in CSV format together with a set of candidate entities for linking the labels appearing in table cells, and produces a JSON file containing the resulting annotations.
+- Link entity mentions in table cells to knowledge graph entities (e.g., Wikidata, DBpedia)
+- Classify columns as Named Entity (NE) or Literal (LIT) content
+- Detect and link column types and properties at the schema level
+- Rank candidate entities using ML-based two-stage ranking
+- Support batch processing with MongoDB caching for improved performance
 
-The figure below illustrates the core pipeline of the process, which includes a two-stage ranking of candidate entities performed by a neural network–based machine learning model, followed by a decision component that computes confidence scores to identify the best candidate for each cell mention.
+## Main Functionalities
 
-![Alligator Architecture](./images/alligator%20core.png)
- 
-## **Component Definition**
-Alligator is implemented as a Python library and exposed through a REST API, enabling the semantic annotation of tabular data. The underlying approach relies on the computation of confidence scores that are used to rank candidate matches and to select the most appropriate annotations.
+### Entity Linking
+Seamlessly link entities within tabular data using advanced ML models and knowledge graph lookups. The system performs:
+- Candidate entity retrieval from knowledge graphs
+- Cell-level entity disambiguation using context from table rows
+- Confidence scoring for ranking candidate matches
 
-For entity matching at the cell level, confidence scores are computed by jointly considering the entity mentions occurring in individual cells as well as the row-level context derived from the content of the other cells within the same row. For column-level annotation, including the detection and linking of column types and properties, Alligator leverages and aggregates the results of the entity matching performed on the cells within each column.
+### Column Classification & Typing
+Automatically detect and classify column content:
+- Named Entity (NE) vs. Literal (LIT) detection
+- Column type inference from entity mentions
+- Column property detection
 
-The high quality of the resulting semantic annotations improves the reliability of the produced outputs, facilitates their interpretability, and supports human-in-the-loop validation and revision.
+### Scalable Processing
+- Multiprocessing and async operations for large datasets
+- Built-in MongoDB caching for repeated operations
+- Batch processing optimization
+- Support for tables with thousands of rows
 
-Alligator has been integrated into the SemT-X framework, which enables interactive table enrichment, supports manual review and correction of annotations, and allows the definition of domain-dependent rules to further improve annotation accuracy.
+### ML-based Ranking
+Two-stage ML ranking approach:
+1. **Rank**: Primary candidate scoring
+2. **Rerank**: Refinement using context and confidence estimation
 
-## **Screenshots**
-n/a
+## Documentation
 
-## **Commercial Information**
+For detailed information, see the main repository:
+- [Installation Guide](https://github.com/unimib-datAI/alligator-emd)
+- [User Guide](https://github.com/unimib-datAI/alligator-emd)
+- [API Documentation](https://github.com/unimib-datAI/alligator-emd)
+- [Examples](https://github.com/unimib-datAI/alligator-emd/tree/main/examples)
 
-| Organisation (s)            | License Nature | License    |
-|-----------------------------|----------------|------------|
-| University of Milan-Bicocca | Open Source | Apache 2.0 |
+## Related Project Links
 
-## **Expected KPIs**
+| Organization | License | Repository |
+|---|---|---|
+| University of Milan-Bicocca | Apache 2.0 | [github.com/unimib-datAI/alligator-emd](https://github.com/unimib-datAI/alligator-emd) |
 
-|What (types)|How(Process)|Values|
-|-|-|--|
-|Quality of semantic annotations in tables for Entities (CEA), Predicates (CPA), and Types (CTA)|Using benchmarks for semantic table interpretation, refined for compliance-related challenges|CEA Accuracy >= 0.8, CTA F1 >= 0.8, CPA F1 >= 0.8|
-|Efficiency|Measure of average processing time on sample representative datasets|ability to process 1000 rows in less than 500 seconds|
+## Acknowledgements
 
-## **Related Project Links**
-| Project Links |
-| ------------- | 	
-| Software GitHub Repository --> Refer to online documentation: https://github.com/enRichMyData/alligator
-
-
-## **How To Install**
-Refer to online documentation: https://github.com/enRichMyData/alligator
-
-## **How To Use**
-
-Refer to online documentation: https://github.com/enRichMyData/alligator
-
-
-## **Other Information**
-
-n/a
-
-## **OpenAPI Specification**
-
-n/a
-
-## **Additional Links**
-
-[R. Avogadro, M. Ciavotta, F. De Paoli, M. Palmonari and D. Roman, "Estimating Link Confidence for Human-in-the-Loop Table Annotation," 2023 IEEE/WIC International Conference on Web Intelligence and Intelligent Agent Technology (WI-IAT), Venice, Italy, 2023, pp. 142-149.](https://ieeexplore.ieee.org/document/10350082)
-
-
+The development and integration of this tool was funded by the DataPACT project, EC Horizon Europe Grant Agreement No. 101189771 ([https://cordis.europa.eu/project/id/101189771](https://cordis.europa.eu/project/id/101189771))

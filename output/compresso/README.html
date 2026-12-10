@@ -10,9 +10,30 @@
 <li>Can be coupled with adversarial robustness guarantees</li>
 </ul>
 <h2 dir="auto"><strong>Main Goal/Functionalities</strong></h2>
-<p dir="auto">The primary objective of Compresso is to facilitate the computation and visualization of robust dataset condensation through a greedy set-cover approximation algorithm. It enables the ingestion of standard benchmarks or proprietary datasets and performs computations in the native high-dimensional space to derive the Minimal Finite Covering. The tool provides functionalities for adjusting the covering radius to observe phase transitions between dense populations and sparse skeletal representations. Additionally, it offers manifold visualization capabilities using linear PCA and non-linear t-SNE projections to overlay the original distribution with selected anchors. An integrated training session allows researchers to execute robust optimization sequences on the condensed set, offering real-time feedback on convergence and compression efficiency.</p>
+<p dir="auto">The primary objective of Compresso is to reduce training data to a smaller, representative subset (coreset) with a guaranteed covering radius, so that models can be trained under a limited compute budget while keeping performance and robustness. Its functionalities are:</p>
+<ul dir="auto">
+<li><strong>MFC coreset selection</strong> in two modes: a fixed covering radius η (greedy set cover) or a fixed budget k (greedy k-center).</li>
+<li><strong>Scalable selection for large datasets</strong> (millions of rows): the data are split into k-means cells, optionally per label, and each cell is covered with its share of the budget. Computation runs on CPU or GPU.</li>
+<li><strong>Text dataset pruning</strong>: rows of a HuggingFace dataset (plain text or chat conversations) are embedded with a SentenceTransformer (SBERT) model, then pruned. Embedding can run on several GPUs, with a resumable cache.</li>
+<li><strong>Compute budget to dataset size</strong>: converts training hours and a measured training throughput into the number of examples to keep.</li>
+<li><strong>Integration with SPEFTR</strong> (Simple Parameter-Efficient Fine-Tuning Recipe): a recipe that prunes a dataset with Compresso before LoRA fine-tuning, with a before/after compute comparison.</li>
+<li><strong>Interactive exploration (Streamlit UI)</strong>: image benchmarks (MNIST, FashionMNIST, CIFAR-10, local folders), text benchmarks (AG News, STS Benchmark, SentEval tasks) and custom text, with TF-IDF or SBERT embeddings. Choose the metric (L2, L1, L∞) and the mode (fixed radius η or fixed budget k), visualise the covering with PCA or t-SNE, inspect the kept examples (gallery, word cloud), and train a classifier on the condensed set.</li>
+<li><strong>Pareto Optimal Trade-off (POT) analysis</strong>: in the UI, sweep the coreset size, measure clean accuracy, FGSM-robust accuracy and worst-class accuracy for each size, and plot the Pareto front against compression.</li>
+<li><strong>REST API (FastAPI)</strong>: MFC selection, projection, Pareto front, dataset loading and training as HTTP endpoints, with an OpenAPI specification.</li>
+</ul>
 <h2 dir="auto"><strong>Architecture</strong></h2>
-<p dir="auto">The system architecture integrates a Python-based computational backend with an interactive frontend. The core logic relies on a greedy set-cover approximation algorithm that processes input data tensors to identify the optimal set of covering anchors. This computational layer interfaces with a visualization engine utilizing Scikit-learn for manifold projection and Plotly for geometric rendering. The data ingestion module utilizes PyTorch and Torchvision to handle both standard datasets and local directory structures. The entire pipeline is orchestrated through a Streamlit application, which manages the user interaction flow from data selection and parameter tuning to real-time monitoring of the robust optimization process.</p>
+<p dir="auto">Compresso is a Python package (<code class="notranslate">compresso</code>) with optional front ends:</p>
+<ul dir="auto">
+<li><code class="notranslate">compresso.selection</code>: the MFC algorithms and the scalable partitioned selection (depends only on NumPy, PyTorch and Scikit-learn).</li>
+<li><code class="notranslate">compresso.embed</code>: SentenceTransformer text embeddings with multi-GPU encoding and chunked caching.</li>
+<li><code class="notranslate">compresso.hf</code>: pruning of HuggingFace <code class="notranslate">datasets.Dataset</code> objects.</li>
+<li><code class="notranslate">compresso.cli</code>: the <code class="notranslate">compresso-prune</code> command-line tool.</li>
+<li><code class="notranslate">integrations/speftr/</code>: the SPEFTR recipe (prune → train with <code class="notranslate">PESFT</code> → compare).</li>
+<li><code class="notranslate">compresso.core</code>: dataset loaders, projections, training and Pareto computations shared by the UI and the API.</li>
+<li><code class="notranslate">main.py</code>: the Streamlit application, using Scikit-learn for projections and Plotly for rendering.</li>
+<li><code class="notranslate">api.py</code>: the FastAPI REST server.</li>
+</ul>
+<p dir="auto">The library core never imports the UI, so it can be installed and used on its own in training pipelines.</p>
 <h2 dir="auto"><strong>Screenshots</strong></h2>
 <p dir="auto">
   <a target="_blank" rel="noopener noreferrer" href="images/overview.png"><img src="images/overview.png" width="800" height="" style="max-width: 100%;"></a>
@@ -38,20 +59,40 @@
 </tbody>
 </table></markdown-accessiblity-table>
 <h2 dir="auto"><strong>Related Project Links</strong></h2>
-<p dir="auto">The source code and documentation are hosted on the Compresso GitHub repository at <a href="https://github.com/saintslab/compresso">https://github.com/saintslab/compresso</a>.</p>
+<ul dir="auto">
+<li>Source code: <a href="https://github.com/DATAPACT/compresso">https://github.com/DATAPACT/compresso</a> (upstream research repository: <a href="https://github.com/saintslab/compresso">https://github.com/saintslab/compresso</a>)</li>
+<li>SPEFTR (Simple Parameter-Efficient Fine-Tuning Recipe): <a href="https://github.com/lrei/simple_peft_recipe">https://github.com/lrei/simple_peft_recipe</a></li>
+<li>SPEFTR recipe for Compresso: <a href="../integrations/speftr/examples/compresso/README.md">integrations/speftr/examples/compresso</a></li>
+</ul>
 <h2 dir="auto"><strong>How To Install</strong></h2>
-<p dir="auto">Deployment of Compresso on a local system requires a Python 3.8+ environment equipped with standard scientific computing libraries. The necessary dependencies, including Streamlit, PyTorch, Torchvision, Scikit-learn, Plotly, Pandas, NumPy, and Pillow, can be installed via the Python package manager.</p>
+<p dir="auto">Requires Python 3.9 or newer.</p>
+<div class="highlight highlight-source-shell" dir="auto"><pre class="notranslate"><span class="pl-c"><span class="pl-c">#</span> Library: MFC selection only (NumPy, PyTorch, Scikit-learn)</span>
+pip install <span class="pl-s"><span class="pl-pds">"</span>compresso @ git+https://github.com/DATAPACT/compresso@v0.2.0<span class="pl-pds">"</span></span>
+<span class="pl-c"><span class="pl-c">#</span> + HuggingFace datasets, SBERT embeddings and the compresso-prune CLI</span>
+pip install <span class="pl-s"><span class="pl-pds">"</span>compresso[hf] @ git+https://github.com/DATAPACT/compresso@v0.2.0<span class="pl-pds">"</span></span>
+<span class="pl-c"><span class="pl-c">#</span> Streamlit UI and REST API: clone the repository, then</span>
+pip install -e <span class="pl-s"><span class="pl-pds">"</span>.[ui,api]<span class="pl-pds">"</span></span></pre></div>
 <h2 dir="auto"><strong>How To Use</strong></h2>
-<p dir="auto">The application is launched by executing the Streamlit run command targeting the main script in the project terminal. Upon initialization, the interface allows for the selection of datasets and the configuration of the covering radius parameter. Users can then proceed to visualize the high-dimensional covering and initiate the integrated PyTorch training session to evaluate the robustness of the condensed dataset. Detailed logs within the terminal console provide real-time metrics regarding the manifold covering progress and final compression statistics.</p>
+<p dir="auto"><strong>As a library</strong></p>
+<div class="highlight highlight-source-python" dir="auto"><pre class="notranslate"><span class="pl-k">from</span> <span class="pl-s1">compresso</span> <span class="pl-k">import</span> <span class="pl-s1">select_coreset</span>, <span class="pl-s1">prune_dataset</span>
+
+<span class="pl-s1">result</span> <span class="pl-c1">=</span> <span class="pl-en">select_coreset</span>(<span class="pl-s1">embeddings</span>, <span class="pl-s1">budget</span><span class="pl-c1">=</span><span class="pl-c1">100_000</span>)   <span class="pl-c"># (N, D) array -&gt; 100k rows</span>
+<span class="pl-s1">pruned</span>, <span class="pl-s1">report</span>, <span class="pl-s1">indices</span> <span class="pl-c1">=</span> <span class="pl-en">prune_dataset</span>(<span class="pl-s1">ds</span>, <span class="pl-s1">keep_fraction</span><span class="pl-c1">=</span><span class="pl-c1">0.25</span>, <span class="pl-s1">text_columns</span><span class="pl-c1">=</span><span class="pl-s">"text"</span>)</pre></div>
+<p dir="auto"><strong>From the command line</strong></p>
+<div class="highlight highlight-source-shell" dir="auto"><pre class="notranslate">compresso-prune --dataset <span class="pl-k">&lt;</span>hub id or file<span class="pl-k">&gt;</span> --text_columns text \
+    --keep_fraction 0.25 --output_dir ./pruned</pre></div>
+<p dir="auto"><strong>With SPEFTR</strong>: see the <a href="../integrations/speftr/examples/compresso/README.md">recipe README</a>.</p>
+<p dir="auto"><strong>Interactive UI</strong>: run <code class="notranslate">streamlit run main.py</code>, choose a dataset, embedding, metric and covering radius or budget in the sidebar, inspect the covering in PCA or t-SNE, launch the training session to evaluate the condensed set, and run the POT analysis.</p>
+<p dir="auto"><strong>REST API</strong>: run <code class="notranslate">uvicorn api:app --port 8000</code>; the interactive documentation is served at <code class="notranslate">http://localhost:8000/docs</code>.</p>
+<p dir="auto">Full guide: <a href="User_documentation.md">User documentation</a>.</p>
 <h2 dir="auto"><strong>Other Information</strong></h2>
-<p dir="auto">n/a</p>
+<p dir="auto">Current version: 0.2.0 (end-of-year 2 release). Release notes: <a href="2nd_Year_Technical_Release.md">2nd Year Technical Release</a>.</p>
 <h2 dir="auto"><strong>OpenAPI Specification</strong></h2>
-<p dir="auto">n/a</p>
+<p dir="auto">The REST API (<code class="notranslate">api.py</code>, FastAPI) publishes its OpenAPI specification at <code class="notranslate">/openapi.json</code> and interactive documentation at <code class="notranslate">/docs</code> once started with <code class="notranslate">uvicorn api:app --port 8000</code>. Endpoints: <code class="notranslate">GET /health</code>, <code class="notranslate">POST /mfc/fixed-radius</code>, <code class="notranslate">POST /mfc/fixed-budget</code>, <code class="notranslate">POST /project</code>, <code class="notranslate">POST /pareto</code>, <code class="notranslate">POST /datasets/load</code>, <code class="notranslate">POST /train</code>.</p>
 <h2 dir="auto"><strong>Additional Links</strong></h2>
 <p dir="auto">This repository implements the minimal finite covering problem and its application, and is the official source code for paper "<a href="https://arxiv.org/abs/2402.05675" rel="nofollow">Is Adversarial Training with Compressed Datasets Effective?</a>" (Chen &amp; Selvan. 2025).</p>
 <h2 dir="auto">Compresso -&gt; POT</h2>
-<p dir="auto">Pareto Optimal Tradeoff (POT) is a tool built on top of the Compresso toolset that add features to consider also fairness, and identify solutions that balance fairness, robustness, and quality requirements in the dataset. <a href="https://arxiv.org/abs/2602.23192" rel="nofollow">Ongoing research</a> is steering methodology development to operationalize resource efficiency (by quantization or pruning) while maintaining algorithmic fairness of models.<br>
-~</p>
+<p dir="auto">Pareto Optimal Tradeoff (POT) is a tool built on top of the Compresso toolset that add features to consider also fairness, and identify solutions that balance fairness, robustness, and quality requirements in the dataset. <a href="https://arxiv.org/abs/2602.23192" rel="nofollow">Ongoing research</a> is steering methodology development to operationalize resource efficiency (by quantization or pruning) while maintaining algorithmic fairness of models.</p>
 <h2 dir="auto"><strong>Expected KPIs for POT</strong></h2>
 <p dir="auto">The evaluation framework quantifies the trade-off between efficiency, performance and fairness of models.</p>
 <markdown-accessiblity-table><table role="table">
