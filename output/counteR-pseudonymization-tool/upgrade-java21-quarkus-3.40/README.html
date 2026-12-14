@@ -1,0 +1,803 @@
+<h1 dir="auto">Upgrade plan: Java 21 + Quarkus 3.40 LTS</h1>
+<markdown-accessiblity-table><table role="table">
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Service</strong></td>
+<td><code class="notranslate">ro.assist.counter:encryption</code> — CounteR Encryption Service (WP6)</td>
+</tr>
+<tr>
+<td><strong>Status</strong></td>
+<td><strong>Implemented</strong> on branch <code class="notranslate">feature/upgrade-java</code>, commits A–C (<code class="notranslate">3129bd4</code> Quarkus 3.40 + Jakarta, <code class="notranslate">d58946d</code> Java 21, <code class="notranslate">36b5ca3</code> PDFBox 2.0.37). Local build, tests and Docker image verified; real-system checks (§8.2), staging and rollout are still open. See the <a href="#execution-log">execution log</a>.</td>
+</tr>
+<tr>
+<td><strong>Prepared</strong></td>
+<td>2026-11-21</td>
+</tr>
+<tr>
+<td><strong>Decision record</strong></td>
+<td><a href="../adr/0001-upgrade-to-java-21-and-quarkus-3-40.md">ADR-0001</a> — why this target, approach and stack choices</td>
+</tr>
+<tr>
+<td><strong>From → to</strong></td>
+<td>Quarkus <code class="notranslate">2.10.0.Final</code> → <strong><code class="notranslate">3.40.1.2</code></strong> (3.40 LTS) · bytecode Java 11, container JDK 17 → <strong>Java 21</strong></td>
+</tr>
+<tr>
+<td><strong>Effort</strong></td>
+<td>≈ 3–5 working days for one engineer including staging verification. The mechanical part is ≈ ½–1 day.</td>
+</tr>
+<tr>
+<td><strong>Overall risk</strong></td>
+<td><strong>Medium.</strong> The code base is small, but the existing tests are weakest exactly where this upgrade bites: Vault, OIDC, the LLM REST clients and configuration.</td>
+</tr>
+</tbody>
+</table></markdown-accessiblity-table>
+<hr>
+<h2 dir="auto">1. Summary</h2>
+<ul dir="auto">
+<li>This is a <strong>major-version migration</strong> (Quarkus 2 → 3). It brings every breaking change of 3.0 – 3.40 at once: the <code class="notranslate">javax.*</code> → <code class="notranslate">jakarta.*</code> move, the "RESTEasy Reactive" → "Quarkus REST" extension rename, removal of the compatibility layers, new test-framework APIs (<code class="notranslate">@InjectMock</code>, JUnit 6, Mockito 5), and a new major version of the Vault extension.</li>
+<li>The service is small — 49 main + 11 test Java files (≈ 4.4k LOC), 8 Quarkus extensions, Vault and PDFBox — so the mechanical part is cheap: 22 main and 2 test files touch <code class="notranslate">javax.*</code>, and the official <code class="notranslate">quarkus update</code> tool automates most of that.</li>
+<li>The <strong>real risk is behaviour the unit tests cannot see.</strong> Vault, Keycloak, the LLM REST clients and the whole <code class="notranslate">application.yml</code> are mocked, disabled or not exercised in tests (see <a href="#8-phase-4--verification">§8</a>). This plan therefore starts by capturing a baseline and ends with checks against real Vault/Keycloak.</li>
+<li><strong><code class="notranslate">application.yml</code> has been reviewed key by key (<a href="#52-what-the-tool-will-not-do--manual-changes">§5.2</a>): only two edits are required.</strong> <code class="notranslate">cors: ~: true</code> uses a key that Quarkus removed in 3.28, so CORS would <strong>silently switch off</strong> (the service still boots and <code class="notranslate">curl</code>/Swagger still work, but browsers calling from the UI are blocked), and <code class="notranslate">AUDIT: enable:</code> is deprecated for removal. Everything else carries over.</li>
+<li><strong>Ordering:</strong> Java 21 cannot go first, because Quarkus 2.10 predates Java 21 support. Quarkus 3.40 runs on Java 17, 21 and 25, so the plan moves Quarkus first (compiled at release 17), then Java 21, in separate commits. A staging regression can then be attributed to one or the other.</li>
+<li><strong>Why 3.40:</strong> it is an LTS stream (3.27, 3.33 and 3.40 are LTS). <code class="notranslate">4.0.0.CR1</code> was published on 2026-11-11; evaluating Quarkus 4 is out of scope.</li>
+<li><strong>Decisions needed before starting:</strong> see <a href="#12-decisions-needed">§12</a>.</li>
+</ul>
+<h2 dir="auto">2. Current state → target state</h2>
+<markdown-accessiblity-table><table role="table">
+<thead>
+<tr>
+<th>Area</th>
+<th>Today</th>
+<th>Target</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Quarkus</td>
+<td><code class="notranslate">2.10.0.Final</code> (<code class="notranslate">io.quarkus.platform:quarkus-bom</code>)</td>
+<td><code class="notranslate">3.40.1.2</code></td>
+<td>Latest platform build of the 3.40 stream at time of writing (core <code class="notranslate">3.40.1</code> respin). Re-check on the day.</td>
+</tr>
+<tr>
+<td>Java (compile)</td>
+<td><code class="notranslate">maven.compiler.release=11</code> — compiled classes are major version 55. A second, duplicate <code class="notranslate">maven-compiler-plugin</code> block asks for <code class="notranslate">source/target 16</code> but loses to <code class="notranslate">release</code>.</td>
+<td><code class="notranslate">21</code></td>
+<td>See <a href="../../pom.xml">pom.xml</a>.</td>
+</tr>
+<tr>
+<td>Java (runtime)</td>
+<td><code class="notranslate">ubi8/openjdk-17:1.13</code> (<a href="../../Dockerfile">Dockerfile</a>)</td>
+<td><code class="notranslate">ubi9/openjdk-21:1.24</code></td>
+<td><code class="notranslate">1.24</code> is the newest plain tag in the Red Hat registry (<code class="notranslate">1.25</code> does not exist yet). UBI 8 → 9 is the Quarkus default since 3.19.</td>
+</tr>
+<tr>
+<td>Namespace</td>
+<td><code class="notranslate">javax.ws.rs / inject / enterprise / json.bind / annotation</code></td>
+<td><code class="notranslate">jakarta.*</code> (EE 10: JAX-RS 3.1, CDI 4.1, JSON-B 3.0, Yasson 3.0.5)</td>
+<td></td>
+</tr>
+<tr>
+<td>REST server</td>
+<td><code class="notranslate">quarkus-resteasy-reactive</code>, <code class="notranslate">-jsonb</code></td>
+<td><code class="notranslate">quarkus-rest</code>, <code class="notranslate">quarkus-rest-jsonb</code></td>
+<td>Old names are <strong>not in the 3.40 BOM</strong> any more (relocations dropped in 3.16) — build fails without the rename.</td>
+</tr>
+<tr>
+<td>REST client</td>
+<td><code class="notranslate">quarkus-rest-client-reactive-jsonb</code></td>
+<td><code class="notranslate">quarkus-rest-client-jsonb</code></td>
+<td>Same reason.</td>
+</tr>
+<tr>
+<td>Multipart</td>
+<td><code class="notranslate">org.jboss.resteasy:resteasy-multipart-provider:4.7.7.Final</code> (javax RESTEasy 4) + its <code class="notranslate">@MultipartForm</code> annotation</td>
+<td>removed</td>
+<td>Quarkus REST binds POJOs with <code class="notranslate">@RestForm</code> fields without any annotation.</td>
+</tr>
+<tr>
+<td>Vault</td>
+<td><code class="notranslate">io.quarkiverse.vault:quarkus-vault</code> (2.10-era, BOM-managed)</td>
+<td><code class="notranslate">4.10.0</code> (BOM-managed)</td>
+<td>API calls used by the service are unchanged (<a href="#9-risk-register">§9 R2</a>).</td>
+</tr>
+<tr>
+<td>Tests</td>
+<td><code class="notranslate">quarkus-junit5</code>, <code class="notranslate">quarkus-junit5-mockito</code>, <code class="notranslate">io.quarkus.test.junit.mockito.InjectMock</code></td>
+<td><code class="notranslate">quarkus-junit</code> (JUnit 6), <code class="notranslate">quarkus-junit-mockito</code> (Mockito 5.21, inline), <code class="notranslate">io.quarkus.test.InjectMock</code>, REST Assured 6.0.1</td>
+<td>The old <code class="notranslate">InjectMock</code> was <strong>removed</strong> in 3.23.</td>
+</tr>
+<tr>
+<td>Maven</td>
+<td>wrapper <code class="notranslate">3.8.4</code>; compiler plugin <code class="notranslate">3.8.1</code>; surefire <code class="notranslate">3.0.0-M5</code></td>
+<td>wrapper <code class="notranslate">3.9.16</code>; compiler <code class="notranslate">3.15.0</code>; surefire <code class="notranslate">3.5.6</code></td>
+<td>Maven ≥ 3.9.0 is what Quarkus 3.40 builds with; the plugin versions are the ones Quarkus 3.40.1 itself uses.</td>
+</tr>
+<tr>
+<td>PDFBox</td>
+<td><code class="notranslate">2.0.29</code> (explicit, not BOM-managed)</td>
+<td><code class="notranslate">2.0.37</code> (latest 2.0.x)</td>
+<td>Stay on 2.x. PDFBox 3 is a separate follow-up (<a href="#11-out-of-scope-follow-ups-and-observations">§11</a>).</td>
+</tr>
+</tbody>
+</table></markdown-accessiblity-table>
+<h2 dir="auto">3. Strategy and phases</h2>
+<p dir="auto"><strong>One branch, three reviewable commits, gated by a baseline.</strong> A single hop from 2.10 straight to 3.40 is recommended over stepping through intermediate versions: the <code class="notranslate">quarkus update</code> recipes are maintained for the releases between 3.0 and 3.39 that needed them and are applied cumulatively, intermediate stops would each need a full verification cycle, and landing directly on the final names avoids touching the same lines twice. If <code class="notranslate">quarkus update</code> cannot process the 2.10 project, every step it would have done is listed in <a href="#5-phase-1--quarkus-340--jakarta-commit-a">§5</a> and can be done by hand.</p>
+<markdown-accessiblity-table><table role="table">
+<thead>
+<tr>
+<th>Phase</th>
+<th>Goal</th>
+<th>Output</th>
+<th>Gate to leave the phase</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>Baseline</td>
+<td>Branch + captured "before" artefacts</td>
+<td>Baseline recorded; test bench (Vault, Keycloak, stub LLM) ready</td>
+</tr>
+<tr>
+<td>1</td>
+<td>Quarkus 3.40 + Jakarta (still <code class="notranslate">release=17</code>)</td>
+<td><strong>Commit A</strong></td>
+<td><code class="notranslate">./mvnw clean verify</code> green on JDK 21; app boots with real config and no "unrecognized configuration key" warnings</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Java 21</td>
+<td><strong>Commit B</strong></td>
+<td>Tests green; image builds on <code class="notranslate">ubi9/openjdk-21</code>; healthcheck passes</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Dependency &amp; documentation hygiene</td>
+<td><strong>Commit C</strong></td>
+<td>PDF tests green; docs no longer mention Quarkus 2.10</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Verification against real systems</td>
+<td>Filled-in checklist (<a href="#8-phase-4--verification">§8</a>)</td>
+<td>All checks pass; diffs vs baseline explained</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Rollout</td>
+<td>Staging → production</td>
+<td>Rollback target recorded before the first deploy</td>
+</tr>
+</tbody>
+</table></markdown-accessiblity-table>
+<p dir="auto">Optional but recommended if a staging cycle is cheap: deploy <strong>commit A</strong> (on a JDK 17 image) to staging first, let it soak, then deploy <strong>commit B</strong>. If not, release A+B together.</p>
+<h2 dir="auto">4. Phase 0 — Baseline (before touching code)</h2>
+<p dir="auto">Work on a dedicated branch (this repository's upgrade work lives on <code class="notranslate">feature/upgrade-java</code>).</p>
+<ul class="contains-task-list">
+<li class="task-list-item"><input type="checkbox" id="" disabled="" class="task-list-item-checkbox" aria-label="Incomplete task"> <strong>Test baseline on the current stack.</strong> Run the suite on JDK 17. The simplest reproducible way is <code class="notranslate">docker build -t encryption-service:baseline .</code>, because the <a href="../../Dockerfile">Dockerfile</a> runs <code class="notranslate">./mvnw package</code> (tests included) on <code class="notranslate">ubi8/openjdk-17</code>. There are 9 test classes with 35 <code class="notranslate">@Test</code> methods. Do not rely on <code class="notranslate">target/surefire-reports</code>: it is stale (it still lists tests that no longer exist), so run the suite fresh and record the result.</li>
+<li class="task-list-item"><input type="checkbox" id="" disabled="" class="task-list-item-checkbox" aria-label="Incomplete task"> <strong>Capture "before" artefacts</strong> (keep them outside git or attach them to the PR):
+<ol dir="auto">
+<li><code class="notranslate">GET /q/openapi</code> (and check that Swagger UI loads);</li>
+<li>one audit-log line for each outcome — success (200), invalid input (400), no token (401), non-admin <code class="notranslate">GET /key</code> (403), and PDF encrypt with <code class="notranslate">isLocalLlm=true</code> and <code class="notranslate">=false</code>;</li>
+<li>the exact HTTP request the service sends to the LLM for one batch (use a stub, see §8);</li>
+<li>startup time, RSS after the first PDF, and image size;</li>
+<li>the status of <code class="notranslate">GET /q/health</code>. <em>The pom has no <code class="notranslate">quarkus-smallrye-health</code>, yet <a href="../../docker-compose.yml">docker-compose.yml</a>, <a href="../../deployment/nginx.conf">nginx.conf</a> and <a href="../../deployment/healthcheck.sh">healthcheck.sh</a> call it. Know today's answer before you change anything.</em></li>
+<li>the response headers of a CORS preflight, for example <code class="notranslate">curl -i -X OPTIONS -H 'Origin: &lt;UI origin&gt;' -H 'Access-Control-Request-Method: POST' -H 'Access-Control-Request-Headers: authorization,content-type' &lt;service&gt;/transit/encrypt</code>. <code class="notranslate">application.yml</code> contains a CORS setting that Quarkus 3.40 no longer reads (§5.2), so this is the only way to notice the regression: <code class="notranslate">curl</code> calls and Swagger UI work either way.</li>
+</ol>
+</li>
+<li class="task-list-item"><input type="checkbox" id="" disabled="" class="task-list-item-checkbox" aria-label="Incomplete task"> <strong>Stand up the test bench now</strong> so before/after are comparable: a Vault dev container (recipe in the root <a href="../../README.md#vault-docker-image-configuration">README</a>), a Keycloak realm with the <code class="notranslate">encryption-service</code> client, and a stub LLM endpoint.</li>
+<li class="task-list-item"><input type="checkbox" id="" disabled="" class="task-list-item-checkbox" aria-label="Incomplete task"> Record the currently deployed image <strong>digest</strong> — it is the rollback target (<a href="#10-phase-5--rollout-and-rollback">§10</a>).</li>
+</ul>
+<h2 dir="auto">5. Phase 1 — Quarkus 3.40 + Jakarta (commit A)</h2>
+<p dir="auto">Keep <code class="notranslate">maven.compiler.release</code> at <strong>17</strong> in this commit and keep the Docker base image on JDK 17 (<code class="notranslate">ubi9/openjdk-17</code>). Run builds locally on JDK 21; that is fine.</p>
+<h3 dir="auto">5.1 Let the tool do the mechanical part</h3>
+<div class="highlight highlight-source-shell" dir="auto"><pre class="notranslate"><span class="pl-c"><span class="pl-c">#</span> 1. Quarkus 3.x build tooling needs Maven 3.9+. Keep the "source" wrapper type (see note below).</span>
+./mvnw wrapper:wrapper -Dmaven=3.9.16 -Dtype=source
+
+<span class="pl-c"><span class="pl-c">#</span> 2. Official OpenRewrite-based update (javax→jakarta, artifact renames, config renames, ...).</span>
+<span class="pl-c"><span class="pl-c">#</span>    -Drewrite=true applies the recipes; without it the goal stops at an interactive prompt.</span>
+./mvnw io.quarkus.platform:quarkus-maven-plugin:3.40.1.2:update -N -Dstream=3.40 -Drewrite=true
+
+<span class="pl-c"><span class="pl-c">#</span> 3. Review every change</span>
+git diff</pre></div>
+<p dir="auto">(The Quarkus CLI equivalent is <code class="notranslate">quarkus update --stream=3.40</code>.) <em>Wrapper note:</em> the plugin's default type (<code class="notranslate">only-script</code>) downloads Maven with <code class="notranslate">wget</code>/<code class="notranslate">curl</code>, while the existing <code class="notranslate">source</code> type needs only Java. On a machine whose <code class="notranslate">wget</code> is unusable (for example an x86_64 <code class="notranslate">/usr/local/bin/wget</code> on an Apple-silicon Mac without Rosetta) the script type cannot bootstrap, so keep <code class="notranslate">source</code>; if an old wrapper still trips over a broken <code class="notranslate">wget</code>, run with a <code class="notranslate">PATH</code> that omits it. Afterwards make sure <code class="notranslate">quarkus.platform.version</code> ends at <code class="notranslate">3.40.1.2</code> and that no <code class="notranslate">javax.</code> is left:</p>
+<div class="highlight highlight-source-shell" dir="auto"><pre class="notranslate">grep -rn <span class="pl-s"><span class="pl-pds">"</span>javax\.<span class="pl-pds">"</span></span> src --include=<span class="pl-k">*</span>.java      <span class="pl-c"><span class="pl-c">#</span> expected: no output</span></pre></div>
+<p dir="auto">A plain find/replace would also work in this repository: the only <code class="notranslate">javax.*</code> packages in use are EE ones (mapping in <a href="#appendix-a--javax--jakarta-mapping">Appendix A</a>); no JDK <code class="notranslate">javax.*</code> package (<code class="notranslate">javax.crypto</code>, <code class="notranslate">javax.net.ssl</code>, …) is used.</p>
+<h3 dir="auto">5.2 What the tool will not do — manual changes</h3>
+<p dir="auto"><strong><a href="../../pom.xml">pom.xml</a></strong></p>
+<markdown-accessiblity-table><table role="table">
+<thead>
+<tr>
+<th>Change</th>
+<th>From → to</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Platform version</td>
+<td><code class="notranslate">2.10.0.Final</code> → <code class="notranslate">3.40.1.2</code></td>
+</tr>
+<tr>
+<td>Server REST</td>
+<td><code class="notranslate">quarkus-resteasy-reactive</code> → <code class="notranslate">quarkus-rest</code></td>
+</tr>
+<tr>
+<td>JSON-B (server)</td>
+<td><code class="notranslate">quarkus-resteasy-reactive-jsonb</code> → <code class="notranslate">quarkus-rest-jsonb</code></td>
+</tr>
+<tr>
+<td>REST client</td>
+<td><code class="notranslate">quarkus-rest-client-reactive-jsonb</code> → <code class="notranslate">quarkus-rest-client-jsonb</code></td>
+</tr>
+<tr>
+<td>Test deps</td>
+<td><code class="notranslate">quarkus-junit5</code> → <code class="notranslate">quarkus-junit</code>; <code class="notranslate">quarkus-junit5-mockito</code> → <code class="notranslate">quarkus-junit-mockito</code></td>
+</tr>
+<tr>
+<td>Multipart</td>
+<td><strong>delete</strong> <code class="notranslate">org.jboss.resteasy:resteasy-multipart-provider:4.7.7.Final</code> (javax RESTEasy 4 must not sit next to Jakarta REST)</td>
+</tr>
+<tr>
+<td>Compiler</td>
+<td>delete the duplicate <code class="notranslate">maven-compiler-plugin</code> block (<code class="notranslate">source/target 16</code>); <code class="notranslate">maven.compiler.release=17</code> for now</td>
+</tr>
+<tr>
+<td>Plugin versions</td>
+<td>compiler <code class="notranslate">3.8.1</code> → <code class="notranslate">3.15.0</code>, surefire <code class="notranslate">3.0.0-M5</code> → <code class="notranslate">3.5.6</code>; add <code class="notranslate">&lt;argLine&gt;@{argLine}&lt;/argLine&gt;</code> to the surefire config (Quarkus 3.31+ injects JVM arguments through it)</td>
+</tr>
+<tr>
+<td>Native profile</td>
+<td><code class="notranslate">quarkus.package.type=native</code> → <code class="notranslate">quarkus.native.enabled=true</code>; <code class="notranslate">-H:+RemoveSaturatedTypeFlows</code> is a GraalVM-version-specific flag, drop it unless you can prove it is still accepted — <strong>or delete the profile</strong> (<a href="#12-decisions-needed">decision 1</a>)</td>
+</tr>
+<tr>
+<td>Housekeeping</td>
+<td>delete the commented-out <code class="notranslate">quarkus-resteasy-multipart</code> block; <code class="notranslate">pdfbox</code> stays explicit (not BOM-managed)</td>
+</tr>
+</tbody>
+</table></markdown-accessiblity-table>
+<p dir="auto"><strong>Java sources</strong></p>
+<markdown-accessiblity-table><table role="table">
+<thead>
+<tr>
+<th>File(s)</th>
+<th>Change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="../../src/main/java/ro/assist/datapact/encryption/controller/TransitController.java">TransitController</a>, <a href="../../src/main/java/ro/assist/datapact/encryption/controller/PdfController.java">PdfController</a></td>
+<td>Remove <code class="notranslate">import org.jboss.resteasy.annotations.providers.multipart.MultipartForm</code> and the 4 <code class="notranslate">@MultipartForm</code> parameter annotations. The form beans (<a href="../../src/main/java/ro/assist/datapact/encryption/dto/EncryptCsvForm.java">EncryptCsvForm</a>, <a href="../../src/main/java/ro/assist/datapact/encryption/dto/DecryptCsvForm.java">DecryptCsvForm</a>, <a href="../../src/main/java/ro/assist/datapact/encryption/models/PseudonymizePdfForm.java">PseudonymizePdfForm</a>) already use <code class="notranslate">@RestForm</code>/<code class="notranslate">@PartType</code>, and Quarkus REST binds them without a parameter annotation (its own <code class="notranslate">@MultipartForm</code> is deprecated for removal for exactly that reason). Keep <code class="notranslate">@Consumes(MULTIPART_FORM_DATA)</code>.</td>
+</tr>
+<tr>
+<td>Tests: <a href="../../src/test/java/ro/assist/datapact/encryption/controller/SecurityTest.java">SecurityTest</a>, <a href="../../src/test/java/ro/assist/datapact/encryption/audit/AuditTrailTest.java">AuditTrailTest</a>, <a href="../../src/test/java/ro/assist/datapact/encryption/audit/AuditLogFileTest.java">AuditLogFileTest</a></td>
+<td><code class="notranslate">io.quarkus.test.junit.mockito.InjectMock</code> → <code class="notranslate">io.quarkus.test.InjectMock</code>. <code class="notranslate">AuditTrailTest</code> also uses <code class="notranslate">jakarta.inject.Inject</code>; <code class="notranslate">AuditLogFileTest</code> uses <code class="notranslate">jakarta.json.*</code> (→ <code class="notranslate">jakarta.json.*</code>).</td>
+</tr>
+<tr>
+<td><a href="../../src/test/java/ro/assist/datapact/encryption/audit/AuditLogFileTestProfile.java">AuditLogFileTestProfile</a></td>
+<td><code class="notranslate">quarkus.log.handler.file."AUDIT".enable</code> → <code class="notranslate">.enabled</code> (the 3.26 guide keeps the old key as a deprecated alias; rename it anyway).</td>
+</tr>
+<tr>
+<td><a href="../../src/main/java/ro/assist/datapact/encryption/audit/DeniedAccessAuditor.java">DeniedAccessAuditor</a></td>
+<td>No change expected. It instantiates Quarkus-<strong>internal</strong> classes (<code class="notranslate">io.quarkus.resteasy.reactive.server.runtime.exceptionmappers.UnauthorizedExceptionMapper</code> / <code class="notranslate">ForbiddenExceptionMapper</code>). Checked against the 3.40.1 sources: both still exist with compatible signatures (<code class="notranslate">handle(RoutingContext)</code> → <code class="notranslate">Uni&lt;Response&gt;</code>; <code class="notranslate">toResponse(ForbiddenException)</code>), and the mapper priorities (ours <code class="notranslate">USER</code>=5000 vs Quarkus <code class="notranslate">USER+1</code>) are unchanged. Re-read its Javadoc afterwards, which describes Quarkus 2.10 ordering (<a href="#9-risk-register">R1</a>).</td>
+</tr>
+</tbody>
+</table></markdown-accessiblity-table>
+<p dir="auto"><strong>Configuration — <code class="notranslate">src/main/resources/application.yml</code> (reviewed)</strong></p>
+<p dir="auto">Every key in the file was checked against the Quarkus 3.40.1 config classes, and against 2.10.0.Final wherever a default could have changed. Result: <strong>two edits are required; everything else carries over unchanged.</strong></p>
+<p dir="auto"><em>Required edit 1 — CORS (silent failure).</em></p>
+<div class="highlight highlight-source-yaml" dir="auto"><pre class="notranslate"><span class="pl-c"><span class="pl-c">#</span> before                                  # after</span>
+    <span class="pl-ent">cors</span>:                                     <span class="pl-s">cors:</span>
+      <span class="pl-ent">~</span>: <span class="pl-s">true                                   enabled: true</span>
+      <span class="pl-ent">origins</span>: <span class="pl-s">${CORS_ORIGINS:*}                origins: ${CORS_ORIGINS:*}</span></pre></div>
+<p dir="auto">The plain boolean <code class="notranslate">quarkus.http.cors</code> (written <code class="notranslate">~: true</code> in YAML) was deprecated in 3.19 and <strong>removed in 3.28</strong>. In 3.40.1 <code class="notranslate">CORSConfig.enabled</code> defaults to <code class="notranslate">false</code> and nothing reads the old key, so the service would still boot and every <code class="notranslate">curl</code> or Swagger call would work, while browsers calling from the UI origin would be blocked. Only the CORS preflight check (Phase 0 item 6, §8.2) notices it. The other CORS keys (<code class="notranslate">origins</code>, <code class="notranslate">methods</code>, <code class="notranslate">headers</code>, <code class="notranslate">exposed-headers</code>) are unchanged.</p>
+<p dir="auto"><em>Required edit 2 — audit file handler.</em></p>
+<div class="highlight highlight-source-yaml" dir="auto"><pre class="notranslate">        <span class="pl-ent">AUDIT</span>:
+          <span class="pl-ent">enable</span>: <span class="pl-s">${AUDIT_LOG_FILE_ENABLED:true}      →      enabled: ${AUDIT_LOG_FILE_ENABLED:true}</span></pre></div>
+<p dir="auto">In 3.40.1 <code class="notranslate">enable</code> still exists but is <code class="notranslate">@Deprecated(since = "3.26", forRemoval = true)</code>. It works today; this handler is the audit trail, so do not leave it on a removal path. Make the same change in <code class="notranslate">AuditLogFileTestProfile</code>.</p>
+<p dir="auto"><em>Reviewed, no change needed.</em></p>
+<markdown-accessiblity-table><table role="table">
+<thead>
+<tr>
+<th>Key(s) in the file</th>
+<th>Verdict</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code class="notranslate">quarkus.oidc.*</code> (<code class="notranslate">auth-server-url</code>, <code class="notranslate">client-id</code>, <code class="notranslate">credentials.secret</code>, <code class="notranslate">application-type: service</code>)</td>
+<td>Keys unchanged. Test with real tokens (<a href="#9-risk-register">R3</a>). No <code class="notranslate">token.audience</code> is set, see the observation in <a href="#11-out-of-scope-follow-ups-and-observations">§11</a>.</td>
+</tr>
+<tr>
+<td><code class="notranslate">quarkus.http.port</code>, <code class="notranslate">test-port</code>, <code class="notranslate">record-request-start-time</code>, <code class="notranslate">limits.max-body-size</code>, <code class="notranslate">body.handle-file-uploads</code></td>
+<td>Unchanged. <code class="notranslate">test-port</code> is never read through <code class="notranslate">System.getProperty</code> in <code class="notranslate">src</code>, so the 3.31 change to that does not apply.</td>
+</tr>
+<tr>
+<td><code class="notranslate">quarkus.http.access-log.{enabled,pattern,exclude-pattern}</code></td>
+<td>Unchanged; <code class="notranslate">AuditLogFileTest</code> exercises them.</td>
+</tr>
+<tr>
+<td><code class="notranslate">quarkus.log.level</code>, <code class="notranslate">console.format</code>, <code class="notranslate">category."…"</code>, <code class="notranslate">handlers: AUDIT</code>, <code class="notranslate">handler.file.AUDIT.{path,format,rotation.*}</code></td>
+<td>Unchanged. <code class="notranslate">rotation.file-suffix</code>, <code class="notranslate">max-file-size</code> and <code class="notranslate">max-backup-index</code> exist in 3.40.1.</td>
+</tr>
+<tr>
+<td><code class="notranslate">quarkus.smallrye-openapi.security-scheme: jwt</code></td>
+<td>Still valid (applies to the default OpenAPI document).</td>
+</tr>
+<tr>
+<td><code class="notranslate">quarkus.vault.url</code>, <code class="notranslate">authentication.userpass.*</code></td>
+<td>Unchanged in Vault 4.10.0.</td>
+</tr>
+<tr>
+<td><code class="notranslate">quarkus.rest-client.llm-primary.url</code>, <code class="notranslate">llm-secondary.url</code></td>
+<td>Already the right shape for the renamed client stack.</td>
+</tr>
+<tr>
+<td><code class="notranslate">counter.vault.*</code>, <code class="notranslate">llm.*</code> (<code class="notranslate">@ConfigMapping</code>)</td>
+<td>Owned by the application, unaffected.</td>
+</tr>
+<tr>
+<td><code class="notranslate">"%test"</code> override of the AUDIT path</td>
+<td>Unchanged.</td>
+</tr>
+</tbody>
+</table></markdown-accessiblity-table>
+<p dir="auto"><em>Not present in the file, so no action:</em> <code class="notranslate">quarkus.resteasy-reactive.*</code>, <code class="notranslate">quarkus.rest-client-reactive.*</code>, <code class="notranslate">quarkus.package.*</code> (only the Dockerfile passes a package flag, see §6), <code class="notranslate">quarkus.native.*</code>, <code class="notranslate">quarkus.http.host</code> (so the 3.38 <code class="notranslate">Host</code>-header validation does not apply), TLS settings, Dev Services flags, health.</p>
+<p dir="auto"><em>Dev Services are not a concern:</em> <code class="notranslate">quarkus.vault.url</code> always expands to a non-empty value (it has a default) and the tests override <code class="notranslate">quarkus.oidc.auth-server-url</code>, so neither the Vault nor the Keycloak Dev Service starts. <code class="notranslate">KEYCLOAK_URL</code>, <code class="notranslate">KEYCLOAK_REALM</code> and <code class="notranslate">KEYCLOAK_CLIENT_ID</code> have no defaults, so the app (and <code class="notranslate">quarkus:dev</code>) still fails at startup without them, as it does today.</p>
+<p dir="auto"><em>One new default to know:</em> 3.x adds <code class="notranslate">quarkus.http.limits.max-form-fields</code> (256). The forms here have two fields.</p>
+<p dir="auto"><strong>Verification inside this phase</strong></p>
+<div class="highlight highlight-source-shell" dir="auto"><pre class="notranslate">./mvnw clean verify                                   <span class="pl-c"><span class="pl-c">#</span> JDK 21</span>
+java -jar target/quarkus-app/quarkus-run.jar          <span class="pl-c"><span class="pl-c">#</span> with the real env vars exported</span></pre></div>
+<p dir="auto">Read the start-up log for <code class="notranslate">Unrecognized configuration key</code> warnings. After the two edits above there should be none; any that remain is a key this review missed (for example one that comes from an environment variable or a <code class="notranslate">-D</code> flag in the deployment).</p>
+<h2 dir="auto">6. Phase 2 — Java 21 (commit B)</h2>
+<ul class="contains-task-list">
+<li class="task-list-item"><input type="checkbox" id="" disabled="" class="task-list-item-checkbox" aria-label="Incomplete task"> <code class="notranslate">maven.compiler.release</code> → <strong>21</strong>.</li>
+<li class="task-list-item"><input type="checkbox" id="" disabled="" class="task-list-item-checkbox" aria-label="Incomplete task"> <a href="../../Dockerfile">Dockerfile</a>: both stages → <code class="notranslate">registry.access.redhat.com/ubi9/openjdk-21:1.24</code>. Keep the same image flavour as today (non-<code class="notranslate">-runtime</code>) so <code class="notranslate">curl</code> for the compose healthcheck stays available — <strong>verify <code class="notranslate">curl</code> exists in the new image</strong>. <code class="notranslate">USER 185</code>, <code class="notranslate">LANG=en_US.UTF-8</code> and the <code class="notranslate">/opt/code/logs</code> ownership carry over unchanged. Change <code class="notranslate">-Dquarkus.package.type=fast-jar</code> to <code class="notranslate">-Dquarkus.package.jar.type=fast-jar</code>, or drop it (<code class="notranslate">fast-jar</code> is the default). The 3.10 guide keeps the old name working with a warning, but rename rather than rely on that.</li>
+<li class="task-list-item"><input type="checkbox" id="" disabled="" class="task-list-item-checkbox" aria-label="Incomplete task"> <a href="../../src/main/docker">src/main/docker/*</a> templates still reference <code class="notranslate">ubi8/openjdk-11</code>, <code class="notranslate">ubi8/ubi-minimal:8.5</code> etc. Update or delete — <a href="#12-decisions-needed">decision 1</a>.</li>
+<li class="task-list-item"><input type="checkbox" id="" disabled="" class="task-list-item-checkbox" aria-label="Incomplete task"> <strong>Charset hardening</strong> in <a href="../../src/main/java/ro/assist/datapact/encryption/service/TransitEncryptionService.java">TransitEncryptionService</a>: both CSV methods used <code class="notranslate">new FileReader(file)</code>, i.e. the platform default charset. From JDK 18 (JEP 400) the default is UTF-8 on every platform. Production is unaffected (the image sets <code class="notranslate">LANG=en_US.UTF-8</code>), but a developer machine or CI with another default charset would read the CSV differently, and the data contains Romanian names and addresses. Make it explicit with <code class="notranslate">new FileReader(file, StandardCharsets.UTF_8)</code>. <em>Not</em> <code class="notranslate">Files.newBufferedReader(…)</code>: that one throws on malformed bytes, while <code class="notranslate">FileReader</code> substitutes them, so this keeps today's production behaviour exactly (see the observation in §11).</li>
+<li class="task-list-item"><input type="checkbox" id="" disabled="" class="task-list-item-checkbox" aria-label="Incomplete task"> Every other place that builds the code needs JDK 21: IDE project SDK, local <code class="notranslate">JAVA_HOME</code>, and any CI/CodeQL job. The GitHub workflows were deleted from this repository (see <code class="notranslate">git log -- .github/workflows</code>); the last <code class="notranslate">build.yml</code> in history only ran <code class="notranslate">docker build</code> on the root Dockerfile, so check where CI lives today. Use <code class="notranslate">./mvnw</code>, not a global <code class="notranslate">mvn</code>.</li>
+<li class="task-list-item"><input type="checkbox" id="" disabled="" class="task-list-item-checkbox" aria-label="Completed task" checked=""> JVM agent warnings on 21: none observed. The Quarkus Maven plugin sets the test JVM's <code class="notranslate">argLine</code> itself (including <code class="notranslate">-XX:+EnableDynamicAgentLoading</code>), so no change is needed. It also means a <code class="notranslate">-DargLine=…</code> on the command line does <strong>not</strong> reach the tests; use <code class="notranslate">JAVA_TOOL_OPTIONS</code> to change JVM settings for a test run.</li>
+<li class="task-list-item"><input type="checkbox" id="" disabled="" class="task-list-item-checkbox" aria-label="Incomplete task"> Do <strong>not</strong> adopt Java 21 language/runtime features (records, virtual threads, …) in this commit.</li>
+</ul>
+<h2 dir="auto">7. Phase 3 — Dependencies and documentation hygiene (commit C)</h2>
+<ul class="contains-task-list">
+<li class="task-list-item"><input type="checkbox" id="" disabled="" class="task-list-item-checkbox" aria-label="Completed task" checked=""> PDFBox <code class="notranslate">2.0.29</code> → <code class="notranslate">2.0.37</code> (commit C). Eight 2.0.x patch releases exist in between and the service parses <strong>untrusted uploads</strong>, so take them. Gate: <code class="notranslate">PdfContentReplacerTest</code>, <code class="notranslate">PdfRoundTripTest</code>, plus the manual PDF checks in §8. Release-note findings are in the execution log.</li>
+<li class="task-list-item"><input type="checkbox" id="" disabled="" class="task-list-item-checkbox" aria-label="Completed task" checked=""> <a href="../../README.md">README.md</a>: JDK 21 + Maven wrapper requirement and the stale file name — done in commit B.</li>
+<li class="task-list-item"><input type="checkbox" id="" disabled="" class="task-list-item-checkbox" aria-label="Completed task" checked=""> <a href="../logging-audit.md">docs/logging-audit.md</a>: the "verified with Quarkus 2.10" statements were reworded to say what was observed on 2.10 and what was re-checked on 3.40 — done in commit B. The security-before-filters ordering and the <code class="notranslate">quarkus-logging-json</code> interaction were <strong>not</strong> re-verified on 3.40 and are documented as such.</li>
+<li class="task-list-item"><input type="checkbox" id="" disabled="" class="task-list-item-checkbox" aria-label="Completed task" checked=""> Javadoc in <code class="notranslate">DeniedAccessAuditor</code> and <code class="notranslate">AuditedRoutes</code> reworded the same way — done in commit B (<code class="notranslate">AuditFilter</code> did not cite 2.10).</li>
+</ul>
+<h2 dir="auto">8. Phase 4 — Verification</h2>
+<h3 dir="auto">8.1 Automated gate</h3>
+<p dir="auto"><code class="notranslate">./mvnw clean verify</code> on JDK 21, then <code class="notranslate">docker build</code> of the final <a href="../../Dockerfile">Dockerfile</a> (the build runs the tests inside the new base image, which also exercises PDFBox there). The 9 existing test classes cover the audit trail (<code class="notranslate">AuditTrailTest</code>, 11 tests — one audit event per call incl. 401/403, multipart binding for CSV/PDF encrypt), the security gate (<code class="notranslate">SecurityTest</code>), the audit file sink, PDF/CSV logic and PII detection.</p>
+<h3 dir="auto">8.2 What the tests do <strong>not</strong> prove — gap-closing checks</h3>
+<markdown-accessiblity-table><table role="table">
+<thead>
+<tr>
+<th>Gap (why tests are blind)</th>
+<th>Check</th>
+<th>Pass criteria</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Vault</strong> — <code class="notranslate">VaultTransitSecretEngine</code> / <code class="notranslate">VaultKVSecretEngine</code> are mocked everywhere</td>
+<td>Run against the Vault dev container from the README: <code class="notranslate">/transit/encrypt</code>, <code class="notranslate">/decrypt</code>, <code class="notranslate">/encrypt/batch</code>, <code class="notranslate">/decrypt/batch</code>, CSV round-trip, PDF round-trip, <code class="notranslate">GET /key</code> as admin. Keep the service up past one Vault token renewal if the TTL allows.</td>
+<td>Round-trips return the original data; tokens look like <code class="notranslate">vault:v1:…</code>; no auth errors in the log</td>
+</tr>
+<tr>
+<td><strong>Keycloak/OIDC</strong> — the tenant is disabled in tests and <code class="notranslate">@TestSecurity</code> bypasses validation</td>
+<td>Real tokens: valid; expired; wrong audience; missing <code class="notranslate">admin</code> role on <code class="notranslate">/key</code>; no token</td>
+<td>200 / 401 / 401 / 403 / 401; audit events exactly as in the baseline; <code class="notranslate">X-Request-Id</code> behaviour as documented in the README</td>
+</tr>
+<tr>
+<td><strong>LLM REST clients</strong> — never touched by a test</td>
+<td>Point <code class="notranslate">quarkus.rest-client.llm-primary.url</code> and <code class="notranslate">llm-secondary.url</code> at a stub; encrypt a PDF with <code class="notranslate">isLocalLlm=true</code> and <code class="notranslate">false</code></td>
+<td>Path <code class="notranslate">/v1/chat/completions</code>; <code class="notranslate">Authorization: Bearer</code> present <strong>only</strong> when the key is set; request JSON <strong>identical to the baseline capture</strong>; timeouts unchanged</td>
+</tr>
+<tr>
+<td><strong>JSON-B</strong> moves from Yasson 1.x to 3.0.5</td>
+<td>Byte-compare the audit lines, <code class="notranslate">/transit/*</code> responses and the LLM request against the baseline</td>
+<td>Same field names, order, types and null handling (SIEM parsing and the LLM provider contract depend on it)</td>
+</tr>
+<tr>
+<td><strong>OpenAPI/Swagger</strong> (SmallRye OpenAPI 4.x)</td>
+<td>Diff <code class="notranslate">/q/openapi</code> against the baseline; open Swagger UI; check the file-upload fields of the 4 multipart endpoints</td>
+<td>Only explainable differences; file pickers render; "Authorize" accepts a Keycloak token</td>
+</tr>
+<tr>
+<td><strong>Multipart</strong> — decrypt endpoints and size limits uncovered</td>
+<td><code class="notranslate">/transit/decrypt/csv</code>, <code class="notranslate">/transit/decrypt/pdf</code>, a large PDF, a CSV with a large <code class="notranslate">words</code> array, a missing <code class="notranslate">file</code> part</td>
+<td>200 for good input; 400 with the documented message otherwise; no temp-file leak</td>
+</tr>
+<tr>
+<td><strong>Configuration</strong> — <code class="notranslate">application.yml</code> values come from env vars the unit tests never set</td>
+<td>Boot the real jar with production-like env vars; repeat the Phase 0 CORS preflight from the UI origin</td>
+<td>No <code class="notranslate">Unrecognized configuration key</code> warnings; the preflight returns the same <code class="notranslate">Access-Control-*</code> headers as the baseline (this is the check that catches the CORS key removed in 3.28)</td>
+</tr>
+<tr>
+<td><strong>Container</strong></td>
+<td><code class="notranslate">docker compose up</code> with the new image</td>
+<td>Healthcheck passes; process runs as uid 185; audit file is appended in the existing <code class="notranslate">logs</code> volume; startup time and RSS not worse than baseline by a surprising margin</td>
+</tr>
+</tbody>
+</table></markdown-accessiblity-table>
+<p dir="auto"><strong>Worth making permanent</strong> (not required for the upgrade, but this upgrade is the best moment): a stub-LLM wire-format test (WireMock) and one Vault integration test (Vault Dev Services or Testcontainers). Both would have turned the two largest blind spots above into automatic checks.</p>
+<h2 dir="auto">9. Risk register</h2>
+<markdown-accessiblity-table><table role="table">
+<thead>
+<tr>
+<th>#</th>
+<th>Risk</th>
+<th>Why it matters here</th>
+<th>L</th>
+<th>I</th>
+<th>Mitigation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>R1</td>
+<td><strong>Audit trail regression</strong></td>
+<td>Audit is a compliance feature. <code class="notranslate">DeniedAccessAuditor</code>/<code class="notranslate">AuditedRoutes</code> depend on 2.10 ordering (security rejects before filters; <code class="notranslate">ResourceInfo</code> empty) and on internal Quarkus classes. Verified in 3.40.1 sources: classes, signatures, priorities and <code class="notranslate">@ServerResponseFilter … Throwable</code> are intact. What is unverified is the <strong>ordering</strong> at runtime.</td>
+<td>M</td>
+<td>H</td>
+<td><code class="notranslate">AuditTrailTest</code> + <code class="notranslate">AuditLogFileTest</code> are the gate. The design is defensive (<code class="notranslate">AuditContext.markRecorded()</code> guarantees one event per call even if ordering changed). Manual 401/403 checks; update the docs.</td>
+</tr>
+<tr>
+<td>R2</td>
+<td><strong>Vault extension 1.x → 4.10.0</strong></td>
+<td>The calls the service makes exist unchanged in 4.10.0 (<code class="notranslate">encrypt/decrypt</code> incl. batch with <code class="notranslate">EncryptionRequest</code>/<code class="notranslate">DecryptionRequest</code>/<code class="notranslate">ClearData</code>, <code class="notranslate">readSecret</code>). Both engines are now <code class="notranslate">@ApplicationScoped</code> classes wrapping reactive engines (so <code class="notranslate">@InjectMock</code> still works), but login/renewal/HTTP behaviour changed under the hood and is fully mocked in tests.</td>
+<td>M</td>
+<td>H</td>
+<td>§8.2 Vault check; optional Vault integration test.</td>
+</tr>
+<tr>
+<td>R3</td>
+<td><strong>OIDC/Keycloak validation</strong></td>
+<td>40 releases of OIDC changes; tests never validate a real token.</td>
+<td>M</td>
+<td>H</td>
+<td>§8.2 token matrix on staging.</td>
+</tr>
+<tr>
+<td>R4</td>
+<td><strong>Config drift / silent ignore</strong></td>
+<td>Removed keys are ignored with a warning, not an error. <strong>Confirmed in <code class="notranslate">application.yml</code>:</strong> <code class="notranslate">cors: ~: true</code> (key removed in 3.28 → CORS silently off, UI calls blocked by browsers) and <code class="notranslate">AUDIT: enable:</code> (deprecated for removal since 3.26). Everything else in the file carries over (§5.2).</td>
+<td>H</td>
+<td>M–H</td>
+<td>Fix both in commit A; CORS preflight check against the baseline; grep the boot log for <code class="notranslate">Unrecognized configuration key</code>.</td>
+</tr>
+<tr>
+<td>R5</td>
+<td><strong>JSON-B (Yasson 3) output drift</strong></td>
+<td>Audit JSON lines, API responses and the LLM request are contracts with other systems.</td>
+<td>L–M</td>
+<td>M</td>
+<td>Byte-compare vs baseline.</td>
+</tr>
+<tr>
+<td>R6</td>
+<td><strong>LLM REST client migration</strong></td>
+<td><code class="notranslate">@RegisterRestClient</code>/<code class="notranslate">@RegisterClientHeaders</code> move to the renamed client stack; zero test coverage.</td>
+<td>M</td>
+<td>M</td>
+<td>Stub-server check; permanent wire-format test.</td>
+</tr>
+<tr>
+<td>R7</td>
+<td><strong>Multipart binding / upload limits</strong></td>
+<td>Classic RESTEasy 4 library + annotation removed; decrypt endpoints not covered by tests.</td>
+<td>L–M</td>
+<td>M</td>
+<td>Binding is exercised by <code class="notranslate">AuditTrailTest</code> for CSV/PDF encrypt; manual checks for the rest. The 3.38 filename sanitisation does <strong>not</strong> apply: the code binds <code class="notranslate">java.io.File</code>, not <code class="notranslate">FileUpload#fileName()</code>.</td>
+</tr>
+<tr>
+<td>R8</td>
+<td><strong>PDFBox on JDK 21 / UBI 9</strong></td>
+<td>Fonts and AWT availability differ between images.</td>
+<td>L</td>
+<td>M</td>
+<td>Tests run inside the new image during <code class="notranslate">docker build</code>; manual PDF round-trip.</td>
+</tr>
+<tr>
+<td>R9</td>
+<td><strong>Container / runtime</strong></td>
+<td>UBI 9 base, <code class="notranslate">curl</code> for healthcheck, uid and volume permissions.</td>
+<td>L</td>
+<td>M</td>
+<td>§6 checklist; staging first.</td>
+</tr>
+<tr>
+<td>R10</td>
+<td><strong>Toolchain</strong></td>
+<td><code class="notranslate">quarkus update</code> on a 2.10 project, Maven 3.9 wrapper, Mockito inline mode, JUnit 6.</td>
+<td>L</td>
+<td>L</td>
+<td>Manual fallback list in §5.2.</td>
+</tr>
+</tbody>
+</table></markdown-accessiblity-table>
+<p dir="auto">L = likelihood, I = impact (L/M/H).</p>
+<h2 dir="auto">10. Phase 5 — Rollout and rollback</h2>
+<ul dir="auto">
+<li><strong>Before the first deploy:</strong> record the digest of the image currently in production and tag it (for example <code class="notranslate">:pre-quarkus3</code>). <a href="../../docker-compose.yml">docker-compose.yml</a> uses the mutable <code class="notranslate">:latest</code> tag; rollback must go by digest or the explicit tag.</li>
+<li><strong>Staging first</strong>, with the real Keycloak and Vault, then run the full §8.2 table. The deployment guide (<a href="../../deployment/README.md">deployment/README.md</a>) describes a staging/production choice.</li>
+<li><strong>Audit log continuity:</strong> the new image must keep writing to the same <code class="notranslate">AUDIT_LOG_PATH</code> in the existing <code class="notranslate">logs</code> volume (uid 185 on both bases). The JSON line format must be byte-compatible (§8.2) so downstream consumers need no change.</li>
+<li><strong>Rollback:</strong> redeploy the previous image digest. There is no database and no data migration; Vault tokens and the audit file are unaffected, so a rollback is clean.</li>
+</ul>
+<h2 dir="auto">11. Out of scope, follow-ups and observations</h2>
+<p dir="auto"><strong>Deliberately not part of this upgrade</strong> (each is its own change):</p>
+<ul dir="auto">
+<li>PDFBox 3.x — a small but real API migration: <code class="notranslate">PDDocument.load(...)</code> (3 calls in <code class="notranslate">PdfService</code> / <code class="notranslate">PdfPseudonymizationService</code>) → <code class="notranslate">Loader.loadPDF(...)</code>, and <code class="notranslate">PDType1Font.HELVETICA</code> (in <code class="notranslate">EntityLabelOverlay</code> and tests) → <code class="notranslate">new PDType1Font(Standard14Fonts.FontName.HELVETICA)</code>.</li>
+<li>Java 21 features: virtual threads (<code class="notranslate">@RunOnVirtualThread</code>) for the blocking PDF/LLM calls, records for DTOs.</li>
+<li>The optional <code class="notranslate">quarkus</code> Maven packaging (3.31+), Quarkus 4.0.</li>
+<li>A real native-image build (see decision 1).</li>
+</ul>
+<p dir="auto"><strong>Observations found while analysing (pre-existing, not caused by the upgrade):</strong></p>
+<ul dir="auto">
+<li><code class="notranslate">quarkus-smallrye-health</code> is not a dependency, yet <code class="notranslate">/q/health</code> is used by compose, nginx and <code class="notranslate">healthcheck.sh</code> (Phase 0 item 5 tells you the current behaviour).</li>
+<li>In the <a href="../../Dockerfile">Dockerfile</a>, <code class="notranslate">ENV JAVA_OPTS=…</code> has no effect: the container starts with <code class="notranslate">CMD java -jar …</code>, which does not read <code class="notranslate">JAVA_OPTS</code> (the UBI <code class="notranslate">run-java.sh</code> does). Memory sizing therefore uses plain JVM defaults. Prod already defaults to <code class="notranslate">quarkus.http.host=0.0.0.0</code>, so nothing breaks, but the variable is misleading.</li>
+<li>The README refers to <code class="notranslate">scripts/get-token.sh</code>, which is not in the repository, and to Dev UI on port 8077.</li>
+<li><strong>Token audience is not enforced.</strong> The README says tokens must carry <code class="notranslate">aud: encryption-service</code> (matching <code class="notranslate">KEYCLOAK_AUDIENCE</code>), but nothing sets <code class="notranslate">quarkus.oidc.token.audience</code> and the compose file does not pass such a variable. For bearer access tokens Quarkus only checks the audience when that property is set — the same in 2.10 and 3.40.1 (checked in <code class="notranslate">OidcProvider</code>), so the upgrade does not change it. See <a href="#12-decisions-needed">decision 5</a>.</li>
+<li><strong>No timeouts are configured on the LLM REST clients</strong>, so the framework defaults apply: 15 s connect, 30 s read (identical in 2.10 and 3.40.1). A 27B model producing up to 8192 tokens per batch can take longer than 30 s; consider <code class="notranslate">quarkus.rest-client.llm-primary.read-timeout</code>.</li>
+<li><strong>Non-file multipart fields are limited to 2048 bytes</strong> (<code class="notranslate">quarkus.http.limits.max-form-attribute-size</code>, default, same in 2.10). <code class="notranslate">words</code> and <code class="notranslate">tokens</code> of the CSV endpoints are such fields (JSON arrays), so a long list may be rejected independently of the 100M <code class="notranslate">max-body-size</code>. Included in the §8.2 multipart check.</li>
+<li><strong>Compose does not pass the LLM variables.</strong> <code class="notranslate">docker-compose.yml</code> forwards the Vault, Keycloak and CORS variables only, so <code class="notranslate">LLM_MODEL_ENDPOINT</code>, <code class="notranslate">LLM_MODEL_ADDRESS</code> (note the inconsistent suffixes: the primary is <code class="notranslate">…_ENDPOINT</code>, the secondary <code class="notranslate">…_ADDRESS</code>) and <code class="notranslate">CLOUD_LLM_API_KEY</code> always fall back to the file defaults: a hard-coded private-network IP for the primary and <code class="notranslate">https://api.openai.com</code> with an empty key for the secondary.</li>
+<li><strong>A CSV that is not valid UTF-8 is "encrypted" without any error.</strong> Both CSV endpoints decode the upload leniently (invalid bytes become U+FFFD) and then run <code class="notranslate">line.replace(word, token)</code> with the words the caller sent. A file exported in Windows-1250 or Latin-2 (common for Romanian Excel exports) therefore no longer matches any word that has diacritics, and the endpoint still answers <code class="notranslate">200</code> with that personal data in clear text. This is how the code reads, and it is the same before and after the upgrade (the container already defaults to UTF-8); the new unit test covers only valid UTF-8. Consider answering <code class="notranslate">400</code> for malformed input, and for words that were not found.</li>
+<li><strong>Insecure defaults:</strong> <code class="notranslate">VAULT_USER</code>/<code class="notranslate">VAULT_PASSWORD</code> default to dev credentials and <code class="notranslate">CORS_ORIGINS</code> defaults to <code class="notranslate">*</code>. A deployment that forgets the variable silently runs with them. Consider removing the defaults so startup fails instead.</li>
+</ul>
+<h2 dir="auto">12. Decisions needed</h2>
+<ol dir="auto">
+<li><strong>Native profile and Docker templates.</strong> The <code class="notranslate">native</code> profile and <code class="notranslate">src/main/docker/Dockerfile.{jvm,legacy-jar,native,native-micro}</code> are unmaintained generator output (UBI 8, Java 11) and the real image is the root <code class="notranslate">Dockerfile</code>. <em>Recommendation:</em> delete them. Keep them only if someone actually builds native images — then budget a GraalVM/Mandrel test cycle.</li>
+<li><strong>Platform pin.</strong> <code class="notranslate">3.40.1.2</code> (recommended; latest in the stream) vs <code class="notranslate">3.40.1</code>.</li>
+<li><strong>PDFBox.</strong> Patch bump to <code class="notranslate">2.0.37</code> now, 3.x later (recommended).</li>
+<li><strong><code class="notranslate">quarkus update</code> + hand review of the diff</strong> as the working method (recommended), versus doing everything by hand.</li>
+<li><strong>Token audience.</strong> Enforce it (set <code class="notranslate">quarkus.oidc.token.audience</code>, add the case to the R3 token matrix) or correct the README that says it is enforced? <em>Recommendation:</em> decide separately from the upgrade, so a rejected-token surge cannot be confused with an upgrade regression.</li>
+<li><strong>Staging.</strong> Is there an environment with a real Keycloak and Vault to run §8.2? Without it, the two highest-impact risks (R2, R3) cannot be closed before production.</li>
+</ol>
+<h2 dir="auto">13. Definition of done</h2>
+<ul class="contains-task-list">
+<li class="task-list-item"><input type="checkbox" id="" disabled="" class="task-list-item-checkbox" aria-label="Incomplete task"> <code class="notranslate">./mvnw clean verify</code> green on JDK 21; 9 test classes / 35 tests (plus any added).</li>
+<li class="task-list-item"><input type="checkbox" id="" disabled="" class="task-list-item-checkbox" aria-label="Incomplete task"> No <code class="notranslate">javax.</code> left in <code class="notranslate">src</code>; no <code class="notranslate">resteasy-multipart-provider</code>; no <code class="notranslate">*-reactive-*</code> artifacts; no <code class="notranslate">@MultipartForm</code>.</li>
+<li class="task-list-item"><input type="checkbox" id="" disabled="" class="task-list-item-checkbox" aria-label="Incomplete task"> Boot log free of <code class="notranslate">Unrecognized configuration key</code>.</li>
+<li class="task-list-item"><input type="checkbox" id="" disabled="" class="task-list-item-checkbox" aria-label="Incomplete task"> §8.2 table fully passed on staging; diffs against the Phase 0 baseline reviewed and explained.</li>
+<li class="task-list-item"><input type="checkbox" id="" disabled="" class="task-list-item-checkbox" aria-label="Incomplete task"> Image built on <code class="notranslate">ubi9/openjdk-21</code>, healthcheck green, audit file appended in the existing volume.</li>
+<li class="task-list-item"><input type="checkbox" id="" disabled="" class="task-list-item-checkbox" aria-label="Incomplete task"> Docs updated (README, <code class="notranslate">docs/logging-audit.md</code>, Javadoc that cites Quarkus 2.10).</li>
+<li class="task-list-item"><input type="checkbox" id="" disabled="" class="task-list-item-checkbox" aria-label="Incomplete task"> Rollback digest recorded.</li>
+</ul>
+<hr>
+<h2 dir="auto">Execution log</h2>
+<h3 dir="auto">Commit A — Quarkus 3.40.1.2 + Jakarta EE 10, still <code class="notranslate">release=17</code> (2026-11-21, branch <code class="notranslate">feature/upgrade-java</code>)</h3>
+<p dir="auto"><strong>Baseline</strong> — clean export of <code class="notranslate">HEAD</code>, <code class="notranslate">docker build --target build</code> on <code class="notranslate">ubi8/openjdk-17:1.13</code> (Quarkus 2.10.0.Final, JDK 17): <strong>35/35 tests pass</strong>.</p>
+<p dir="auto"><strong>Update tool</strong> (<code class="notranslate">update … -Drewrite=true</code>; it found 26 recipes for 2.10.0.Final → 3.40.1.2):</p>
+<ul dir="auto">
+<li><em>Did:</em> platform → <code class="notranslate">3.40.1.2</code>; <code class="notranslate">quarkus-rest*</code> and <code class="notranslate">quarkus-junit*</code> renames; <code class="notranslate">release</code> 11 → 17; <code class="notranslate">&lt;argLine&gt;@{argLine}&lt;/argLine&gt;</code>; native-profile properties; <code class="notranslate">javax.*</code> → <code class="notranslate">jakarta.*</code> in 25 Java files (including <code class="notranslate">jakarta.json</code> in a test); the <code class="notranslate">@InjectMock</code> import in the 3 tests; 3 changed lines in <code class="notranslate">application.yml</code> (not reviewable by the author of this log, see "Open").</li>
+<li><em>Did not:</em> remove <code class="notranslate">resteasy-multipart-provider</code> and the <code class="notranslate">@MultipartForm</code> annotations; merge the duplicate compiler block; pick the target plugin versions (it chose compiler <code class="notranslate">3.12.1</code>, surefire <code class="notranslate">3.2.3</code>); fix the CORS key (Quarkus still logs it as unrecognized); rename the key in the test profile. It also left one stray blank line in <code class="notranslate">AuditedRoutes</code>.</li>
+</ul>
+<p dir="auto"><strong>Manual edits applied:</strong> removed <code class="notranslate">resteasy-multipart-provider</code> and the commented-out block; one compiler-plugin block with <code class="notranslate">release=${maven.compiler.release}</code>; compiler <code class="notranslate">3.15.0</code>, surefire <code class="notranslate">3.5.6</code>; removed the import and the 4 <code class="notranslate">@MultipartForm</code> usages in <code class="notranslate">TransitController</code> / <code class="notranslate">PdfController</code>; <code class="notranslate">AUDIT</code> key → <code class="notranslate">.enabled</code> in <code class="notranslate">AuditLogFileTestProfile</code>; <a href="../../Dockerfile">Dockerfile</a> on <code class="notranslate">ubi9/openjdk-17:1.24</code> with <code class="notranslate">-Dquarkus.package.jar.type=fast-jar</code>; Maven wrapper → 3.9.16 (type <code class="notranslate">source</code>).</p>
+<p dir="auto"><strong>Results:</strong></p>
+<markdown-accessiblity-table><table role="table">
+<thead>
+<tr>
+<th>Check</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code class="notranslate">./mvnw clean verify</code> on JDK 21</td>
+<td><strong>35/35 pass</strong>, same as the baseline</td>
+</tr>
+<tr>
+<td>Dependency tree</td>
+<td>no <code class="notranslate">resteasy-multipart-provider</code>, no classic RESTEasy; Jakarta REST <code class="notranslate">3.1.0</code>. The only <code class="notranslate">javax.*</code> jars are test-scoped transitives of Quarkus' own test bootstrap.</td>
+</tr>
+<tr>
+<td>Class files</td>
+<td>major version 61 (Java 17), as intended for this commit</td>
+</tr>
+<tr>
+<td>Packaged jar, booted with <code class="notranslate">quarkus.oidc.tenant-enabled=false</code></td>
+<td>starts in 0.8 s on Quarkus 3.40.1.2; features: cdi, config-yaml, oidc, rest, rest-client, rest-client-jsonb, rest-jsonb, security, vault, …</td>
+</tr>
+<tr>
+<td>Unauthenticated <code class="notranslate">POST /transit/encrypt</code></td>
+<td><code class="notranslate">401</code> + <code class="notranslate">X-Request-Id</code> + one <code class="notranslate">DENIED</code> audit line in the audit file → the R1 design (<code class="notranslate">DeniedAccessAuditor</code>) works on 3.40</td>
+</tr>
+<tr>
+<td>CORS preflight from the UI origin</td>
+<td><code class="notranslate">200</code> with <strong>no</strong> <code class="notranslate">Access-Control-*</code> headers → confirms required edit 1 (§5.2)</td>
+</tr>
+<tr>
+<td><code class="notranslate">GET /q/health</code></td>
+<td><code class="notranslate">404</code> (no health extension, as flagged in §11)</td>
+</tr>
+<tr>
+<td>Startup warnings</td>
+<td>exactly one: <code class="notranslate">Unrecognized configuration key "quarkus.http.cors"</code></td>
+</tr>
+<tr>
+<td><code class="notranslate">docker build</code> of the new <a href="../../Dockerfile">Dockerfile</a> (<code class="notranslate">ubi9/openjdk-17:1.24</code>, wrapper 3.9.16)</td>
+<td><strong>builds; 35/35 tests pass inside the image</strong>. The image runs as uid 185, has <code class="notranslate">curl</code> (needed by the compose healthcheck) and the <code class="notranslate">quarkus-app/quarkus-run.jar</code>; <code class="notranslate">/opt/code/logs</code> exists for the audit volume.</td>
+</tr>
+</tbody>
+</table></markdown-accessiblity-table>
+<p dir="auto"><strong>Config edits applied and re-verified</strong> — committed as <code class="notranslate">3129bd4</code> on <code class="notranslate">feature/upgrade-java</code> and pushed. Re-run from that exact tree:</p>
+<markdown-accessiblity-table><table role="table">
+<thead>
+<tr>
+<th>Check</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code class="notranslate">./mvnw clean verify</code> on JDK 21</td>
+<td><strong>35/35 pass</strong>; no <code class="notranslate">Unrecognized configuration key</code> and no deprecation warnings in the output</td>
+</tr>
+<tr>
+<td>Boot (<code class="notranslate">CORS_ORIGINS=https://ui.example.com</code>), preflight from that origin</td>
+<td><code class="notranslate">200</code> with <code class="notranslate">access-control-allow-origin</code>, <code class="notranslate">-methods</code>, <code class="notranslate">-headers</code>, <code class="notranslate">-allow-credentials: true</code>, and <code class="notranslate">access-control-expose-headers</code> including <code class="notranslate">X-Request-Id</code> and the <code class="notranslate">X-Total-Tokens</code> family</td>
+</tr>
+<tr>
+<td>Preflight from another origin</td>
+<td><code class="notranslate">403 CORS Rejected - Invalid origin</code></td>
+</tr>
+<tr>
+<td>Boot with <code class="notranslate">CORS_ORIGINS</code> unset (the file default <code class="notranslate">*</code>), arbitrary origin</td>
+<td><code class="notranslate">200</code>, origin echoed, <code class="notranslate">allow-credentials: false</code> — same semantics as 2.10 (checked in the 2.10.0.Final and 3.40.1 <code class="notranslate">CORSFilter</code> sources), so no CORS behaviour change in either configuration</td>
+</tr>
+<tr>
+<td>Startup log</td>
+<td>only the expected <code class="notranslate">DENIED</code> audit line at <code class="notranslate">WARN</code>; no config warnings</td>
+</tr>
+</tbody>
+</table></markdown-accessiblity-table>
+<p dir="auto"><strong>Still open</strong></p>
+<ul dir="auto">
+<li>Not yet run against real systems: Vault, Keycloak tokens and the LLM clients (§8.2). Commit A passes everything the unit tests and a local boot can see; the gap-closing checks still apply, ideally on staging with the A image before commit B (Java 21) is added.</li>
+<li>Next in line: commit B (§6) — <code class="notranslate">release</code> 17 → 21, Dockerfile on <code class="notranslate">ubi9/openjdk-21:1.24</code>, explicit UTF-8 for the CSV reader.</li>
+</ul>
+<h3 dir="auto">Commit B — Java 21 (2026-11-21, branch <code class="notranslate">feature/upgrade-java</code>, on top of <code class="notranslate">3129bd4</code>)</h3>
+<p dir="auto"><strong>Changes:</strong> <code class="notranslate">maven.compiler.release</code> 17 → 21; <a href="../../Dockerfile">Dockerfile</a> both stages → <code class="notranslate">ubi9/openjdk-21:1.24</code>; <code class="notranslate">new FileReader(file, StandardCharsets.UTF_8)</code> in both CSV methods of <code class="notranslate">TransitEncryptionService</code> plus a regression test (<code class="notranslate">csvWithDiacriticsIsReadAsUtf8</code>); root <a href="../../README.md">README</a> gets a Toolchain section (JDK 21, <code class="notranslate">./mvnw</code>) and two stale lines fixed (Dev UI port, runner file name); <code class="notranslate">docs/logging-audit.md</code> and the Javadoc of <code class="notranslate">DeniedAccessAuditor</code> / <code class="notranslate">AuditedRoutes</code> reworded so they state what was observed on 2.10 and what was re-checked on 3.40 (the <code class="notranslate">AUDIT</code> key in the doc's YAML is now <code class="notranslate">enabled</code>).</p>
+<p dir="auto"><strong>Results:</strong></p>
+<markdown-accessiblity-table><table role="table">
+<thead>
+<tr>
+<th>Check</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code class="notranslate">./mvnw clean verify</code> on JDK 21 at <code class="notranslate">release=21</code></td>
+<td><strong>36/36 pass</strong> (35 existing + the new test); class files are major version 65; no <code class="notranslate">Unrecognized configuration key</code>, no deprecation warnings</td>
+</tr>
+<tr>
+<td>New CSV test under a forced <code class="notranslate">-Dfile.encoding=ISO-8859-1</code> default charset</td>
+<td><strong>fails before the fix</strong> (diacritics no longer match the caller's words), <strong>passes after it</strong>. A <code class="notranslate">-DargLine=…</code> does not reach the tests because the Quarkus plugin sets <code class="notranslate">argLine</code>, so <code class="notranslate">JAVA_TOOL_OPTIONS</code> was used.</td>
+</tr>
+<tr>
+<td>Packaged jar on JDK 21, booted</td>
+<td>starts in 0.8 s on Quarkus 3.40.1.2; OpenAPI <code class="notranslate">200</code>; CORS preflight returns <code class="notranslate">access-control-allow-origin</code>; unauthenticated call gets <code class="notranslate">401</code> + <code class="notranslate">X-Request-Id</code>; no config warnings</td>
+</tr>
+<tr>
+<td>JVM agent warnings on 21</td>
+<td>none (the Quarkus plugin passes <code class="notranslate">-XX:+EnableDynamicAgentLoading</code> to the test JVM)</td>
+</tr>
+<tr>
+<td><code class="notranslate">docker build</code> on <code class="notranslate">ubi9/openjdk-21:1.24</code></td>
+<td><strong>builds; 36/36 tests pass inside the image</strong> (JDK 21, UBI 9). The image reports Java <code class="notranslate">21.0.13</code>, runs as uid 185, has <code class="notranslate">curl</code> (compose healthcheck), <code class="notranslate">quarkus-app/quarkus-run.jar</code> and <code class="notranslate">/opt/code/logs</code>. Size 673 MB (the JDK 17 image was 646 MB).</td>
+</tr>
+</tbody>
+</table></markdown-accessiblity-table>
+<p dir="auto"><strong>Not changed on purpose:</strong> <code class="notranslate">src/main/docker/*</code> templates and the <code class="notranslate">native</code> profile (decision 1 is still open); the security-vs-filter ordering was not re-examined (documented as such); PDFBox stays on <code class="notranslate">2.0.29</code> (commit C).</p>
+<h3 dir="auto">Commit C — PDFBox 2.0.37 (2026-11-21, branch <code class="notranslate">feature/upgrade-java</code>, on top of <code class="notranslate">d58946d</code>)</h3>
+<p dir="auto"><strong>Change:</strong> <code class="notranslate">org.apache.pdfbox:pdfbox</code> <code class="notranslate">2.0.29</code> → <code class="notranslate">2.0.37</code> in the pom (nothing else).</p>
+<p dir="auto"><strong>What the release notes of 2.0.30 – 2.0.37 say</strong> (read in full; relevant items only):</p>
+<ul dir="auto">
+<li><strong>No CVE-numbered fix in PDFBox itself.</strong> The only CVE entry (PDFBOX-5881) concerns the Lucene libraries of the PDFBox tools, which this service does not use.</li>
+<li><strong>Parser robustness fixes on paths this service uses with uploaded files:</strong> StackOverflow in <code class="notranslate">PDFStreamParser</code> (PDFBOX-6038, used by <code class="notranslate">PdfContentReplacer</code>) and in <code class="notranslate">BaseParser</code> (6041); <code class="notranslate">ClassCastException</code> on a broken <code class="notranslate">PDEmbeddedFilesNameTreeNode</code> (6025, used by <code class="notranslate">PdfMappingStore</code> on the decrypt path); OutOfMemory when extracting text (6146); OutOfMemory in <code class="notranslate">Type1Lexer</code> (6043) and in font scanning (5781); a circular-outline fix that PDFBox itself calls a vulnerability (6153; outlines are not traversed here).</li>
+<li><strong>Text-extraction behaviour changes</strong> that can alter what <code class="notranslate">PDFTextStripper</code> (and <code class="notranslate">EntityLabelOverlay</code>, which extends it) returns: combining diacritics on surrogate pairs (5747), rotated text across several content streams (5841, then regression-fixed in 5879), CJK shared glyphs (6210). Relevant because of Romanian diacritics.</li>
+</ul>
+<p dir="auto"><strong>Results:</strong></p>
+<markdown-accessiblity-table><table role="table">
+<thead>
+<tr>
+<th>Check</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code class="notranslate">./mvnw clean verify</code> (JDK 21)</td>
+<td><strong>36/36 pass</strong>; no config or deprecation warnings</td>
+</tr>
+<tr>
+<td>PDF tests, cold run</td>
+<td><code class="notranslate">PdfContentReplacerTest</code> 4.3 s (was about 0.2 s). Cause: PDFBox rebuilt its system-font cache <code class="notranslate">~/.pdfbox.cache</code> once after the version change.</td>
+</tr>
+<tr>
+<td>PDF tests, two warm re-runs</td>
+<td>0.2 s again; cache file unchanged — not a regression</td>
+</tr>
+<tr>
+<td>Dependency tree</td>
+<td><code class="notranslate">pdfbox:2.0.37</code>; the <code class="notranslate">commons-logging</code> → jboss-logging bridge from Quarkus is unchanged</td>
+</tr>
+<tr>
+<td><code class="notranslate">docker build</code> (UBI 9 / JDK 21)</td>
+<td><strong>builds; 36/36 pass inside the image</strong>; <code class="notranslate">PdfContentReplacerTest</code> 0.19 s in a fresh container, so the font-cache rebuild costs nothing noticeable there</td>
+</tr>
+</tbody>
+</table></markdown-accessiblity-table>
+<p dir="auto"><strong>Coverage caveat — this bump has a thinner safety net than the others.</strong> The PDF tests use ASCII text in Helvetica only and do not exercise <code class="notranslate">EntityLabelOverlay</code> or the full <code class="notranslate">PdfPseudonymizationService</code> path. Because 2.0.3x touched text extraction, <strong>run at least one real PDF with Romanian diacritics through <code class="notranslate">/transit/encrypt/pdf</code> and <code class="notranslate">/transit/decrypt/pdf</code> and compare the result with the same file on the previous build</strong> (§8.2, PDF row). Keep this commit separate so it can be reverted on its own.</p>
+<p dir="auto"><strong>Operational note:</strong> PDFBox keeps a system-font cache in <code class="notranslate">~/.pdfbox.cache</code>. After this version change a developer machine rebuilds it once (about 4 s here, then back to normal). In the image the container user (uid 185) has a writable home (<code class="notranslate">/home/default</code>), so the cache is written on the first PDF operation of each new container; it is not persisted across container re-creation (no volume covers the home directory), which is cheap because the image has few fonts (about 0.2 s in the container test run).</p>
+<h2 dir="auto">Appendix A — <code class="notranslate">javax</code> → <code class="notranslate">jakarta</code> mapping</h2>
+<markdown-accessiblity-table><table role="table">
+<thead>
+<tr>
+<th>From</th>
+<th>To</th>
+<th>Occurrences in this repo</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code class="notranslate">jakarta.ws.rs.*</code></td>
+<td><code class="notranslate">jakarta.ws.rs.*</code></td>
+<td>42 imports</td>
+</tr>
+<tr>
+<td><code class="notranslate">jakarta.inject.*</code></td>
+<td><code class="notranslate">jakarta.inject.*</code></td>
+<td>12</td>
+</tr>
+<tr>
+<td><code class="notranslate">jakarta.json.bind.*</code></td>
+<td><code class="notranslate">jakarta.json.bind.*</code></td>
+<td>12</td>
+</tr>
+<tr>
+<td><code class="notranslate">jakarta.enterprise.context.*</code> / <code class="notranslate">.inject.*</code></td>
+<td><code class="notranslate">jakarta.enterprise.context.*</code> / <code class="notranslate">.inject.*</code></td>
+<td>10 / 3</td>
+</tr>
+<tr>
+<td><code class="notranslate">jakarta.json.*</code> (tests only)</td>
+<td><code class="notranslate">jakarta.json.*</code></td>
+<td>3</td>
+</tr>
+<tr>
+<td><code class="notranslate">jakarta.annotation.PostConstruct</code>, <code class="notranslate">jakarta.annotation.security.RolesAllowed</code></td>
+<td><code class="notranslate">jakarta.annotation.…</code></td>
+<td>2</td>
+</tr>
+</tbody>
+</table></markdown-accessiblity-table>
+<p dir="auto">Files containing <code class="notranslate">javax.</code> in <code class="notranslate">src/main</code>: <code class="notranslate">AuditContext</code>, <code class="notranslate">AuditEvent</code>, <code class="notranslate">AuditFilter</code>, <code class="notranslate">AuditLogger</code>, <code class="notranslate">AuditRecorder</code>, <code class="notranslate">AuditedRoutes</code>, <code class="notranslate">DeniedAccessAuditor</code>, <code class="notranslate">PrimaryLlmClient</code>, <code class="notranslate">SecondaryLlmClient</code>, <code class="notranslate">KeyController</code>, <code class="notranslate">PdfController</code>, <code class="notranslate">TransitController</code>, <code class="notranslate">ChatCompletionRequestDto</code>, <code class="notranslate">UsageDto</code>, <code class="notranslate">GlobalExceptionMapper</code>, <code class="notranslate">LlmAuthHeaderFactory</code>, <code class="notranslate">TransitEncryptionService</code>, <code class="notranslate">StructuredPiiDetectorService</code>, <code class="notranslate">EntityExtractionService</code>, <code class="notranslate">PdfMappingStore</code>, <code class="notranslate">PdfPseudonymizationService</code>, <code class="notranslate">PdfService</code>. In <code class="notranslate">src/test</code>: <code class="notranslate">AuditTrailTest</code>, <code class="notranslate">AuditLogFileTest</code>.</p>
+<h2 dir="auto">Appendix B — How this plan was prepared, and what is <em>not</em> verified</h2>
+<p dir="auto"><strong>Read:</strong> <a href="../../pom.xml">pom.xml</a>, <a href="../../Dockerfile">Dockerfile</a>, <code class="notranslate">src/main/docker/*</code>, <a href="../../docker-compose.yml">docker-compose.yml</a>, the deployment files, the README/docs, all imports of the 61 Java files, and in full the audit, controller, DTO/form, REST-client, config-mapping, Vault-service and exception-mapper classes plus the Quarkus-specific tests.</p>
+<p dir="auto"><strong>Checked against upstream (not from memory):</strong></p>
+<ul dir="auto">
+<li>Quarkus wiki migration guides 3.0 – 3.41 (all read for relevance; the cited ones are listed below).</li>
+<li>Quarkus <strong>3.40.1 sources:</strong> the two security exception mappers, <code class="notranslate">@MultipartForm</code>/<code class="notranslate">@RestForm</code>/<code class="notranslate">ResteasyReactiveClientProblem</code>, <code class="notranslate">@ServerRequestFilter</code>/<code class="notranslate">@ServerResponseFilter</code>/<code class="notranslate">@ServerExceptionMapper</code> semantics, <code class="notranslate">CurrentVertxRequest</code>, <code class="notranslate">io.quarkus.test.InjectMock</code>, Maven/JDK requirements.</li>
+<li>Platform BOM <code class="notranslate">io.quarkus.platform:quarkus-bom:3.40.1.2</code> (which artifacts are managed — e.g. <code class="notranslate">quarkus-resteasy-reactive</code> is <strong>not</strong>; Vault <code class="notranslate">4.10.0</code>; REST Assured <code class="notranslate">6.0.1</code>) and the 3.40.1 application BOM (Mockito <code class="notranslate">5.21.0</code>, JUnit <code class="notranslate">6.1.3</code>, Yasson <code class="notranslate">3.0.5</code>).</li>
+<li>Quarkiverse Vault <code class="notranslate">4.10.0</code> sources (method signatures, <code class="notranslate">@ApplicationScoped</code>, config keys).</li>
+<li><strong>Every key of <code class="notranslate">application.yml</code></strong> against the 3.40.1 config classes (<code class="notranslate">CORSConfig</code>, <code class="notranslate">ServerLimitsConfig</code>, <code class="notranslate">BodyConfig</code>, <code class="notranslate">VertxHttpConfig</code>, <code class="notranslate">AccessLogConfig</code>, <code class="notranslate">LogRuntimeConfig</code>, the OpenAPI document config, <code class="notranslate">RestClientsConfig</code>) and, where a default could have changed, against 2.10.0.Final; OIDC audience handling in <code class="notranslate">OidcProvider</code> / <code class="notranslate">OidcIdentityProvider</code> for both versions.</li>
+<li>Maven Central metadata (versions of Quarkus, PDFBox, Maven) and the Red Hat registry (UBI 9 OpenJDK 21 tags).</li>
+</ul>
+<p dir="auto"><strong>Not done / not verified:</strong></p>
+<ul dir="auto">
+<li><strong>Nothing was compiled, built or run.</strong> All statements about runtime behaviour are derived from sources and guides.</li>
+<li><code class="notranslate">application.yml</code> was supplied as pasted text (reading it from disk was blocked in the session). It was checked key by key, but the <strong>environment variables of the deployed service were not seen</strong>, so the effective values (for example <code class="notranslate">CORS_ORIGINS</code>, the LLM endpoints) are unknown.</li>
+<li>The runtime <strong>ordering</strong> of security checks vs JAX-RS filters in 3.40 (<a href="#9-risk-register">R1</a>) is unverified; the tests are the arbiter.</li>
+<li><code class="notranslate">quarkus update</code> has not been tried on this project; the manual list in §5.2 is the fallback.</li>
+<li>Quarkus 4.0 was not evaluated.</li>
+</ul>
+<p dir="auto"><strong>Sources:</strong> <a href="https://quarkus.io/guides/update-quarkus" rel="nofollow">Quarkus update guide</a> · migration guides <a href="https://github.com/quarkusio/quarkus/wiki/Migration-Guide-3.0">3.0</a>, <a href="https://github.com/quarkusio/quarkus/wiki/Migration-Guide-3.7">3.7</a>, <a href="https://github.com/quarkusio/quarkus/wiki/Migration-Guide-3.9">3.9</a>, <a href="https://github.com/quarkusio/quarkus/wiki/Migration-Guide-3.10">3.10</a>, <a href="https://github.com/quarkusio/quarkus/wiki/Migration-Guide-3.13">3.13</a>, <a href="https://github.com/quarkusio/quarkus/wiki/Migration-Guide-3.16">3.16</a>, <a href="https://github.com/quarkusio/quarkus/wiki/Migration-Guide-3.19">3.19</a>, <a href="https://github.com/quarkusio/quarkus/wiki/Migration-Guide-3.23">3.23</a>, <a href="https://github.com/quarkusio/quarkus/wiki/Migration-Guide-3.26">3.26</a>, <a href="https://github.com/quarkusio/quarkus/wiki/Migration-Guide-3.28">3.28</a>, <a href="https://github.com/quarkusio/quarkus/wiki/Migration-Guide-3.31">3.31</a>, <a href="https://github.com/quarkusio/quarkus/wiki/Migration-Guide-3.35">3.35</a>, <a href="https://github.com/quarkusio/quarkus/wiki/Migration-Guide-3.38">3.38</a>, <a href="https://github.com/quarkusio/quarkus/wiki/Migration-Guide-3.40">3.40</a>.</p>

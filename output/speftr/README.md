@@ -32,6 +32,12 @@ The repository supports both supervised fine-tuning and reinforcement learning w
 - Adapter hot-swapping for multi-task setups
 - Hugging Face ecosystem compatibility
 - Designed for reproducibility and practical deployment
+- Preference optimisation (DPO) with LoRA (`PEDPO`)
+- LoRA rank estimator (`speftr.lora_budget`): smallest rank a dataset needs
+- Large and MoE models: 4-bit 31B on one 24 GB GPU; gpt-oss-120b split over 2 GPUs
+- Multi-GPU: data parallel (torchrun) and model splitting; Slurm templates
+- Token-budget batching for long inputs, without silent truncation
+- Training metrics file (step time, peak memory, eval results)
 
 ## **Architecture**
 
@@ -50,8 +56,8 @@ Deployment / Inference
 Key architectural characteristics:
 
 - Base transformer weights remain frozen
-- LoRA adapters injected into attention layers
-- Configurable rank (`r`), alpha, dropout
+- LoRA Adapter Injection (all linear layers: attention, MLP, MoE experts)
+- Configurable rank (r, default 8 for SFT, 1 for RL/DPO) and alpha (32)
 - Optional quantized workflows (QLoRA-style setups)
 - Adapter-only saving or merged model export
 
@@ -68,6 +74,11 @@ Key architectural characteristics:
 | LoRA adapters | Low-rank parameter updates injected into transformer layers |
 | GRPO | Group Relative Policy Optimization for lightweight RL training |
 | Trainer utilities | Model loading, training, evaluation, and saving |
+| `PEDPO` / `PEDPOConfig` | Parameter-Efficient Direct Preference Optimisation (DPO) pipeline and its configuration |
+| `speftr.lora_budget` | Estimates the LoRA rank a dataset needs (SFT, classifier SFT, RL, DPO modes) |
+| `speftr.chat_markers` | Infers the instruction/response markers from a model's chat template |
+| `train_metrics.json` | Metrics written after training: loss, eval, step time, GPU, peak memory |
+| Examples | guard, instruct, intent, tldr, text2sql, rgym, prefs, big, gptoss |
 
 
 
@@ -76,7 +87,15 @@ Key architectural characteristics:
 | What (Types)            | How (Process)                                                                       | Values                                                                                                                                                                        |
 | ---------------------------- | ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Task performance KPIs (would show if recipe works) | Primary task metrics - classification (accuracy/F1)| Performance Retention % > 0.9. Acuracy >= 0.6 |
-
+|---|---|---|
+| Example | Metric | Before → After |
+|---|---|---|
+| intent (Banking77, Qwen 3.5 4B) | Accuracy | 0.833–0.868 (LoRA, QLoRA and full fine-tuning within run-to-run spread) |
+| text2sql (SmolLM3-3B) | Execution accuracy | 0.633 → 0.835 (SFT) → 0.863 (GRPO) |
+| rgym (Qwen3 1.7B) | Task accuracy | 27% → 89% |
+| gptoss (gpt-oss-20b) | Reasoning-language compliance | 26% → 100% |
+| prefs (OLMo 2 1B, DPO) | RewardBench | 0.701 |
+| QLoRA vs bf16 (intent, TL;DR) | Quality / memory | same quality, 23–38% less memory |
 
 ## **Screenshots**
 
@@ -89,21 +108,23 @@ Key architectural characteristics:
 | **Software GitHub Repository** → JSI SPEFTR `<https://github.com/lrei/simple_peft_recipe>` |
 | **Progress GitHub Project** → `<https://github.com/lrei/simple_peft_recipe>`             |
 
-For deploy/access please send an email to Inna Novalija (inna.koval@jsi.si)
+For deploy/access please send an email to Inna Novalija (inna.koval@ijs.si)
 
 ### Requirements
 
-- Python ≥ 3.13
-- CUDA-compatible GPU (recommended for training)
+- Linux, NVIDIA GPU (tested: RTX 3090 24 GB, A100 40 GB), driver ≥ 580 (CUDA 13)
+- Python 3.13 or 3.14
+- torch ≥ 2.11, transformers 5.13.1, peft ≥ 0.21, accelerate ≥ 1.15,
+  TRL 1.13, unsloth ≥ 2026.9; optional vLLM ≥ 0.26 (RL)
 
 ### Software
 
 Core dependencies include:
 
-- torch ≥ 2.7.1  
-- transformers ≥ 4.54.0  
-- peft ≥ 0.17.1  
-- accelerate ≥ 1.9.0  
+- torch 
+- transformers
+- peft  
+- accelerate 
 
 ### Summary of installation steps
 
@@ -118,10 +139,14 @@ git clone https://github.com/lrei/simple_peft_recipe
 cd simple_peft_recipe
 uv sync
 
+uv sync --extra rl      # + vLLM for GRPO
+uv sync --extra gym     # + reasoning-gym example
+```
 
 ## **How To Use**
 
 Supervised Fine-Tuning Example
+```
 from speftr import PESFT, PESFTConfig
 
 config = PESFTConfig(

@@ -14,11 +14,11 @@ SemT-X v2.0.0 adds new enrichment services (LLM-based modification and reconcili
 
 **New and changed capabilities**
 
-- **Compliance services (demo).** Compliance checks are a new pluggable service category: custom compliance services can be added like any other SemT-X service and are listed by `GET /api/config` (`complianceServices`). The included GDPR check is a demo. It is an LLM-assisted classification of columns with DPV categories and suggested actions. The results are shown in column headers and included in schema reports and exports (backend `dbaa8a3`, `e4a5e76`, `8276003`, `aed8941`; UI `4d7ea039`, `12f4a45a`).
-- **Access control.** Owner/editor/viewer access lists for each dataset and table. Nothing is public by default. A table either inherits the dataset's access list or is restricted, and the most restrictive setting applies. New `/acl` routes and UI dialogs (backend `1510f64`, `a2a4076`; UI `173d9aee`, `ec5d5c0f`).
-- **Table locking.** Only one user edits a table at a time, and other users see it read-only. Locks expire after 30 minutes and can be force-released (backend `6f084cf`; UI `a939169b`, `cf0e436f`).
-- **Pipeline visualization and editing.** The enrichment pipeline of a table is shown as a graph of operations and their dependencies. Users can redo a step, delete a step, restore an earlier state and recompute the downstream steps (backend `260d48a`; UI `9c7e4f25`, `6903f6ec`).
-- **Schema annotation and reports.** Column types and properties during extension; schema.org property lists; QUDT units and XSD formats. Schema reports can be exported as JSON, HTML or Markdown (backend `900ec5a`, `7aea45e`; UI `36172806`, `d08c3fa2`, `822ce2a9`).
+- **Compliance services (demo).** Compliance checks are a new pluggable service category: custom compliance services can be added like any other SemT-X service and are listed by `GET /api/config` (`complianceServices`). The included GDPR check is a demo. It is an LLM-assisted classification of columns with DPV categories and suggested actions. The results are shown in column headers and included in schema reports and exports.
+- **Access control.** Owner/editor/viewer access lists for each dataset and table. Nothing is public by default. A table either inherits the dataset's access list or is restricted, and the most restrictive setting applies. New `/acl` routes and UI dialogs.
+- **Table locking.** Only one user edits a table at a time, and other users see it read-only. Locks expire after 30 minutes and can be force-released.
+- **Pipeline visualization and editing.** The enrichment pipeline of a table is shown as a graph of operations and their dependencies. Users can redo a step, delete a step, restore an earlier state and recompute the downstream steps.
+- **Schema annotation and reports.** Column types and properties during extension; schema.org property lists; QUDT units and XSD formats. Schema reports can be exported as JSON, HTML or Markdown.
 - **New services:**
   - LLM modifier and LLM Wikidata reconciler
   - Regular-expression modifier
@@ -33,8 +33,8 @@ SemT-X v2.0.0 adds new enrichment services (LLM-based modification and reconcili
   - Polling fallback when websockets are unavailable
   - In-app tutorials
 - **Developer and operator:**
-  - Swagger/OpenAPI documentation at `/api/docs` (backend `b418ea5`)
-  - The pipeline generator (formerly the separate SemT-parser) is now built into the backend, so it no longer needs to be installed separately (backend `5c56745`)
+  - Swagger/OpenAPI documentation at `/api/docs`
+  - The pipeline generator (formerly the separate SemT-parser) is now built into the backend, so it no longer needs to be installed separately
   - Unit tests (Vitest) and end-to-end tests (Playwright)
   - Frontend store and API layer refactored
 

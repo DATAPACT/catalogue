@@ -10,7 +10,7 @@ Powered by
 
 ## **General Description**
 
-AI Legal Assistant tool is a Retrieval-Augmented Generation assistant for compliance. This codebase implements a RAG assistant focused on EU AI-related regulations. It segments the laws, builds embeddings, retrieves relevant articles, and generates answers while displaying both sources and the LLM response.
+AI Legal Assistant tool is a Retrieval-Augmented Generation assistant for compliance. This codebase implements a RAG assistant focused on EU AI-related regulations. It segments the laws, builds embeddings, retrieves relevant articles, and generates answers while displaying both sources and the LLM response. Answers come from an LLM after the retrieved articles are re-ranked.
 
 ## **Commercial Information**
 
@@ -24,19 +24,20 @@ AI Legal Assistant tool is a Retrieval-Augmented Generation assistant for compli
 
 * Covers four cornerstone EU regulations: **AI Act**, **Data Act**, **Data Governance Act**, **GDPR**. 
 * Retrieval with **LanceDB** + **SQLite** metadata separation for efficient search & rich display. 
-* **Re-ranking** using `all-MiniLM-L6-v2` for higher precision answers. 
+* **Re-ranking** using `BAAI/bge-reranker-base` for higher precision answers. 
 * **Two app modes**: public (simple) and testing (configurable model, tokens, temperature, embedding/re-ranker). 
-* **Transparency UX**: shows query, retrieved articles, constructed prompt, and model response. 
-
+* **Transparency UX**: shows query, retrieved articles, constructed prompt, and model response.
+* The public app has example queries and can keep the API key for the session.
+* The testing app lets the user to set the number of responses, the number of articles, the similarity threshold and the prompt template, besides the model, tokens, temperature and embedding/re-ranker models.
 
 ## **Architecture**
 
 **High-level flow**
 
 1. **Ingestion & Parsing** → Scrape official regulation sites, store per-regulation JSON, split into overlapping passages with metadata (regulation, chapter, article, passage no.). 
-2. **Embeddings & Storage** → Create passage embeddings (BAAI/bge-small-en), normalize, store metadata in SQLite and vectors in LanceDB. 
-3. **Retrieval** → Vector similarity search in LanceDB, then re-rank pairs [query, passage] with `sentence-transformers/all-MiniLM-L6-v2`; merge passages back to full articles. 
-4. **Application Layer** → FastAPI/Uvicorn web app (public & testing variants) constructs a prompt with retrieved context and calls OpenAI (default GPT-3.5-Turbo); UI shows user query, retrieved articles, prompt, and LLM answer. 
+2. **Embeddings & Storage** → Create passage embeddings, normalize, store metadata in SQLite and vectors in LanceDB. 
+3. **Retrieval** → Vector similarity search in LanceDB, then re-rank pairs [query, passage] with `BAAI/bge-small-en-v1.5`; merge passages back to full articles. The search takes 30 candidates, keeps those with cosine similarity of at least 0.3, re-ranks them with bge-reranker-base and returns up to 7 articles.
+4. **Application Layer** → FastAPI/Uvicorn web app (public & testing variants) constructs a prompt with retrieved context and calls OpenAI (default gpt-4.1-mini); UI shows user query, retrieved articles, prompt, and LLM answer. 
 
 ## **Component Definition**
 
@@ -44,7 +45,9 @@ AI Legal Assistant tool is a Retrieval-Augmented Generation assistant for compli
 * `embed_store_data.py` — merges JSONs, computes embeddings (BAAI/bge-small-en), writes SQLite metadata and LanceDB vectors. 
 * `retrieving_articles.py` — candidate retrieval via cosine similarity + re-ranking with `all-MiniLM-L6-v2`. 
 * `app_public.py` / `app_testing.py` — FastAPI apps (default parameters vs. configurable testing). 
-* `api_script.py`, `Dockerfile`, `package_requirements.txt`, `lancedb_files/*`, `data/*/*.db` — API helpers, containerization, dependencies, vector/SQL stores. 
+* `Dockerfile`, `package_requirements.txt`, `lancedb_files/*`, `data/*/*.db` — API helpers, containerization, dependencies, vector/SQL stores.
+* `api_script.py`- example client for the /query endpoint
+* `run_app.bat` - launcher
 
 ## **Screenshots**
 
@@ -61,18 +64,17 @@ AI Legal Assistant tool is a Retrieval-Augmented Generation assistant for compli
 
 | Project Links                                                                                    |
 | ------------------------------------------------------------------------------------------------ |
-| **Software GitHub Repository** → JSI ASSISTANT [lrei/legal-AI](https://github.com/lrei/legal-AI) |
-
+| **Software GitHub Repository** → JSI AI LEGAL ASSISTANT [lrei/legal-AI](https://github.com/lrei/legal-AI) |
 
 ### Requirements
 
-* **Python** 3.9+
+* **Python** 3.10+
 * **OpenAI API key** (required to generate model responses)
 * (Optional) **Docker** Desktop for containerized run 
 
 ### Software
 
-* Clone: `git clone https://github.com/lrei/legal-AI` (the upstream README shows a clone of the original fork; use this repo URL for JSI). 
+* Clone: `git clone https://github.com/lrei/legal-AI`.
 * Install deps: `pip install -r package_requirements.txt`
 
 ### Summary of installation steps
@@ -83,9 +85,10 @@ AI Legal Assistant tool is a Retrieval-Augmented Generation assistant for compli
 ### Detailed steps
 
 **Option A — Local (venv)**
-
+  
 ```bash
 cd legal-AI
+# Name the virtual environment myenv
 python -m venv .venv
 # Activate (Windows): .venv\Scripts\activate
 # Activate (Unix): source .venv/bin/activate
@@ -112,7 +115,8 @@ docker run -d -p 8001:8001 --name legal-ai-container legal-ai-app
 1. Open the UI at `http://localhost:8001/`.
 2. Enter your legal query and your **OpenAI API key**.
 3. Submit to see the **retrieved legal articles**, the **constructed prompt**, and the **LLM response**.
-4. (Testing app) Configure model, temperature, max tokens, and embedding/re-ranker models as needed. 
+4. List all the settings in the testing app.
+5. For programmatic use, edit the parameters in api_script.py and run python api_script.py while an app is running.
 
 ## **Other Information**
 

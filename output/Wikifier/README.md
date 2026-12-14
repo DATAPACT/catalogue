@@ -70,7 +70,7 @@ High-level data flow:
 
 | Project Links                                                            |
 | ------------------------------------------------------------------------ |
-| **Public Service** → [https://wikifier.org](https://wikifier.org)        |
+| **Public Service** → JSI Wikifier [https://wikifier.org](https://wikifier.org)        |
 
 ### Call the public service (GET or POST)
 

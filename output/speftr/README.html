@@ -33,6 +33,12 @@
 <li>Adapter hot-swapping for multi-task setups</li>
 <li>Hugging Face ecosystem compatibility</li>
 <li>Designed for reproducibility and practical deployment</li>
+<li>Preference optimisation (DPO) with LoRA (<code class="notranslate">PEDPO</code>)</li>
+<li>LoRA rank estimator (<code class="notranslate">speftr.lora_budget</code>): smallest rank a dataset needs</li>
+<li>Large and MoE models: 4-bit 31B on one 24 GB GPU; gpt-oss-120b split over 2 GPUs</li>
+<li>Multi-GPU: data parallel (torchrun) and model splitting; Slurm templates</li>
+<li>Token-budget batching for long inputs, without silent truncation</li>
+<li>Training metrics file (step time, peak memory, eval results)</li>
 </ul>
 <h2 dir="auto"><strong>Architecture</strong></h2>
 <p dir="auto">SPEFTR follows a modular PEFT-based architecture:<br>
@@ -48,8 +54,8 @@ Deployment / Inference</p>
 <p dir="auto">Key architectural characteristics:</p>
 <ul dir="auto">
 <li>Base transformer weights remain frozen</li>
-<li>LoRA adapters injected into attention layers</li>
-<li>Configurable rank (<code class="notranslate">r</code>), alpha, dropout</li>
+<li>LoRA Adapter Injection (all linear layers: attention, MLP, MoE experts)</li>
+<li>Configurable rank (r, default 8 for SFT, 1 for RL/DPO) and alpha (32)</li>
 <li>Optional quantized workflows (QLoRA-style setups)</li>
 <li>Adapter-only saving or merged model export</li>
 </ul>
@@ -91,6 +97,26 @@ Deployment / Inference</p>
 <td>Trainer utilities</td>
 <td>Model loading, training, evaluation, and saving</td>
 </tr>
+<tr>
+<td><code class="notranslate">PEDPO</code> / <code class="notranslate">PEDPOConfig</code></td>
+<td>Parameter-Efficient Direct Preference Optimisation (DPO) pipeline and its configuration</td>
+</tr>
+<tr>
+<td><code class="notranslate">speftr.lora_budget</code></td>
+<td>Estimates the LoRA rank a dataset needs (SFT, classifier SFT, RL, DPO modes)</td>
+</tr>
+<tr>
+<td><code class="notranslate">speftr.chat_markers</code></td>
+<td>Infers the instruction/response markers from a model's chat template</td>
+</tr>
+<tr>
+<td><code class="notranslate">train_metrics.json</code></td>
+<td>Metrics written after training: loss, eval, step time, GPU, peak memory</td>
+</tr>
+<tr>
+<td>Examples</td>
+<td>guard, instruct, intent, tldr, text2sql, rgym, prefs, big, gptoss</td>
+</tr>
 </tbody>
 </table></markdown-accessiblity-table>
 <h2 dir="auto"><strong>Expected KPIs</strong></h2>
@@ -107,6 +133,51 @@ Deployment / Inference</p>
 <td>Task performance KPIs (would show if recipe works)</td>
 <td>Primary task metrics - classification (accuracy/F1)</td>
 <td>Performance Retention % &gt; 0.9. Acuracy &gt;= 0.6</td>
+</tr>
+<tr>
+<td>---</td>
+<td>---</td>
+<td>---</td>
+</tr>
+<tr>
+<td>Example</td>
+<td>Metric</td>
+<td>Before → After</td>
+</tr>
+<tr>
+<td>---</td>
+<td>---</td>
+<td>---</td>
+</tr>
+<tr>
+<td>intent (Banking77, Qwen 3.5 4B)</td>
+<td>Accuracy</td>
+<td>0.833–0.868 (LoRA, QLoRA and full fine-tuning within run-to-run spread)</td>
+</tr>
+<tr>
+<td>text2sql (SmolLM3-3B)</td>
+<td>Execution accuracy</td>
+<td>0.633 → 0.835 (SFT) → 0.863 (GRPO)</td>
+</tr>
+<tr>
+<td>rgym (Qwen3 1.7B)</td>
+<td>Task accuracy</td>
+<td>27% → 89%</td>
+</tr>
+<tr>
+<td>gptoss (gpt-oss-20b)</td>
+<td>Reasoning-language compliance</td>
+<td>26% → 100%</td>
+</tr>
+<tr>
+<td>prefs (OLMo 2 1B, DPO)</td>
+<td>RewardBench</td>
+<td>0.701</td>
+</tr>
+<tr>
+<td>QLoRA vs bf16 (intent, TL;DR)</td>
+<td>Quality / memory</td>
+<td>same quality, 23–38% less memory</td>
 </tr>
 </tbody>
 </table></markdown-accessiblity-table>
@@ -128,19 +199,21 @@ Deployment / Inference</p>
 </tr>
 </tbody>
 </table></markdown-accessiblity-table>
-<p dir="auto">For deploy/access please send an email to Inna Novalija (<a href="mailto:inna.koval@jsi.si">inna.koval@jsi.si</a>)</p>
+<p dir="auto">For deploy/access please send an email to Inna Novalija (<a href="mailto:inna.koval@ijs.si">inna.koval@ijs.si</a>)</p>
 <h3 dir="auto">Requirements</h3>
 <ul dir="auto">
-<li>Python ≥ 3.13</li>
-<li>CUDA-compatible GPU (recommended for training)</li>
+<li>Linux, NVIDIA GPU (tested: RTX 3090 24 GB, A100 40 GB), driver ≥ 580 (CUDA 13)</li>
+<li>Python 3.13 or 3.14</li>
+<li>torch ≥ 2.11, transformers 5.13.1, peft ≥ 0.21, accelerate ≥ 1.15,<br>
+TRL 1.13, unsloth ≥ 2026.9; optional vLLM ≥ 0.26 (RL)</li>
 </ul>
 <h3 dir="auto">Software</h3>
 <p dir="auto">Core dependencies include:</p>
 <ul dir="auto">
-<li>torch ≥ 2.7.1</li>
-<li>transformers ≥ 4.54.0</li>
-<li>peft ≥ 0.17.1</li>
-<li>accelerate ≥ 1.9.0</li>
+<li>torch</li>
+<li>transformers</li>
+<li>peft</li>
+<li>accelerate</li>
 </ul>
 <h3 dir="auto">Summary of installation steps</h3>
 <ol dir="auto">
@@ -153,28 +226,29 @@ Deployment / Inference</p>
 <span class="pl-c1">cd</span> simple_peft_recipe
 uv sync
 
-
-<span class="pl-c"><span class="pl-c">#</span># **How To Use**</span>
-
-Supervised Fine-Tuning Example
-from speftr import PESFT, PESFTConfig
+uv sync --extra rl      <span class="pl-c"><span class="pl-c">#</span> + vLLM for GRPO</span>
+uv sync --extra gym     <span class="pl-c"><span class="pl-c">#</span> + reasoning-gym example</span></pre></div>
+<h2 dir="auto"><strong>How To Use</strong></h2>
+<p dir="auto">Supervised Fine-Tuning Example</p>
+<pre class="notranslate"><code class="notranslate">from speftr import PESFT, PESFTConfig
 
 config = PESFTConfig(
-    model_name_or_path=<span class="pl-s"><span class="pl-pds">"</span>unsloth/Qwen2.5-0.5B-Instruct<span class="pl-pds">"</span></span>,
+    model_name_or_path="unsloth/Qwen2.5-0.5B-Instruct",
     lora_r=8,
     lora_alpha=32,
-    target_modules=[<span class="pl-s"><span class="pl-pds">"</span>q_proj<span class="pl-pds">"</span></span>, <span class="pl-s"><span class="pl-pds">"</span>k_proj<span class="pl-pds">"</span></span>, <span class="pl-s"><span class="pl-pds">"</span>v_proj<span class="pl-pds">"</span></span>, <span class="pl-s"><span class="pl-pds">"</span>o_proj<span class="pl-pds">"</span></span>],
+    target_modules=["q_proj", "k_proj", "v_proj", "o_proj"],
     per_device_train_batch_size=16,
     learning_rate=2e-4,
-    scheduler=<span class="pl-s"><span class="pl-pds">"</span>constant<span class="pl-pds">"</span></span>,
-    output_dir=<span class="pl-s"><span class="pl-pds">"</span>./models/speftr-sft<span class="pl-pds">"</span></span>,
+    scheduler="constant",
+    output_dir="./models/speftr-sft",
 )
 
 trainer = PESFT(config)
 
-model, tokenizer = <span class="pl-en">trainer.load_model</span>()
+model, tokenizer = trainer.load_model()
 trainer.train(train_dataset, eval_dataset, formatting_fn)
-<span class="pl-en">trainer.save_model</span>()</pre></div>
+trainer.save_model()
+</code></pre>
 <h2 dir="auto"><strong>Other Information</strong></h2>
 <p dir="auto">n/a</p>
 <h2 dir="auto"><strong>OpenAPI Specification</strong></h2>

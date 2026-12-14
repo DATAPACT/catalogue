@@ -3,7 +3,7 @@
 
 <p dir="auto"><a target="_blank" rel="noopener noreferrer" href="./images/jsi-logo.png"><img src="./images/jsi-logo.png" width="200" alt="JSI Logo" style="max-width: 100%;"></a></p>
 <h2 dir="auto"><strong>General Description</strong></h2>
-<p dir="auto">AI Legal Assistant tool is a Retrieval-Augmented Generation assistant for compliance. This codebase implements a RAG assistant focused on EU AI-related regulations. It segments the laws, builds embeddings, retrieves relevant articles, and generates answers while displaying both sources and the LLM response.</p>
+<p dir="auto">AI Legal Assistant tool is a Retrieval-Augmented Generation assistant for compliance. This codebase implements a RAG assistant focused on EU AI-related regulations. It segments the laws, builds embeddings, retrieves relevant articles, and generates answers while displaying both sources and the LLM response. Answers come from an LLM after the retrieved articles are re-ranked.</p>
 <h2 dir="auto"><strong>Commercial Information</strong></h2>
 <markdown-accessiblity-table><table role="table">
 <thead>
@@ -26,17 +26,19 @@
 <ul dir="auto">
 <li>Covers four cornerstone EU regulations: <strong>AI Act</strong>, <strong>Data Act</strong>, <strong>Data Governance Act</strong>, <strong>GDPR</strong>.</li>
 <li>Retrieval with <strong>LanceDB</strong> + <strong>SQLite</strong> metadata separation for efficient search &amp; rich display.</li>
-<li><strong>Re-ranking</strong> using <code class="notranslate">all-MiniLM-L6-v2</code> for higher precision answers.</li>
+<li><strong>Re-ranking</strong> using <code class="notranslate">BAAI/bge-reranker-base</code> for higher precision answers.</li>
 <li><strong>Two app modes</strong>: public (simple) and testing (configurable model, tokens, temperature, embedding/re-ranker).</li>
 <li><strong>Transparency UX</strong>: shows query, retrieved articles, constructed prompt, and model response.</li>
+<li>The public app has example queries and can keep the API key for the session.</li>
+<li>The testing app lets the user to set the number of responses, the number of articles, the similarity threshold and the prompt template, besides the model, tokens, temperature and embedding/re-ranker models.</li>
 </ul>
 <h2 dir="auto"><strong>Architecture</strong></h2>
 <p dir="auto"><strong>High-level flow</strong></p>
 <ol dir="auto">
 <li><strong>Ingestion &amp; Parsing</strong> → Scrape official regulation sites, store per-regulation JSON, split into overlapping passages with metadata (regulation, chapter, article, passage no.).</li>
-<li><strong>Embeddings &amp; Storage</strong> → Create passage embeddings (BAAI/bge-small-en), normalize, store metadata in SQLite and vectors in LanceDB.</li>
-<li><strong>Retrieval</strong> → Vector similarity search in LanceDB, then re-rank pairs [query, passage] with <code class="notranslate">sentence-transformers/all-MiniLM-L6-v2</code>; merge passages back to full articles.</li>
-<li><strong>Application Layer</strong> → FastAPI/Uvicorn web app (public &amp; testing variants) constructs a prompt with retrieved context and calls OpenAI (default GPT-3.5-Turbo); UI shows user query, retrieved articles, prompt, and LLM answer.</li>
+<li><strong>Embeddings &amp; Storage</strong> → Create passage embeddings, normalize, store metadata in SQLite and vectors in LanceDB.</li>
+<li><strong>Retrieval</strong> → Vector similarity search in LanceDB, then re-rank pairs [query, passage] with <code class="notranslate">BAAI/bge-small-en-v1.5</code>; merge passages back to full articles. The search takes 30 candidates, keeps those with cosine similarity of at least 0.3, re-ranks them with bge-reranker-base and returns up to 7 articles.</li>
+<li><strong>Application Layer</strong> → FastAPI/Uvicorn web app (public &amp; testing variants) constructs a prompt with retrieved context and calls OpenAI (default gpt-4.1-mini); UI shows user query, retrieved articles, prompt, and LLM answer.</li>
 </ol>
 <h2 dir="auto"><strong>Component Definition</strong></h2>
 <ul dir="auto">
@@ -44,7 +46,9 @@
 <li><code class="notranslate">embed_store_data.py</code> — merges JSONs, computes embeddings (BAAI/bge-small-en), writes SQLite metadata and LanceDB vectors.</li>
 <li><code class="notranslate">retrieving_articles.py</code> — candidate retrieval via cosine similarity + re-ranking with <code class="notranslate">all-MiniLM-L6-v2</code>.</li>
 <li><code class="notranslate">app_public.py</code> / <code class="notranslate">app_testing.py</code> — FastAPI apps (default parameters vs. configurable testing).</li>
-<li><code class="notranslate">api_script.py</code>, <code class="notranslate">Dockerfile</code>, <code class="notranslate">package_requirements.txt</code>, <code class="notranslate">lancedb_files/*</code>, <code class="notranslate">data/*/*.db</code> — API helpers, containerization, dependencies, vector/SQL stores.</li>
+<li><code class="notranslate">Dockerfile</code>, <code class="notranslate">package_requirements.txt</code>, <code class="notranslate">lancedb_files/*</code>, <code class="notranslate">data/*/*.db</code> — API helpers, containerization, dependencies, vector/SQL stores.</li>
+<li><code class="notranslate">api_script.py</code>- example client for the /query endpoint</li>
+<li><code class="notranslate">run_app.bat</code> - launcher</li>
 </ul>
 <h2 dir="auto"><strong>Screenshots</strong></h2>
 <p dir="auto"><a target="_blank" rel="noopener noreferrer" href="./images/legal.png"><img src="./images/legal.png" width="1200" alt="AI Legal Assistant" style="max-width: 100%;"></a></p>
@@ -74,19 +78,19 @@
 </thead>
 <tbody>
 <tr>
-<td><strong>Software GitHub Repository</strong> → JSI ASSISTANT <a href="https://github.com/lrei/legal-AI">lrei/legal-AI</a></td>
+<td><strong>Software GitHub Repository</strong> → JSI AI LEGAL ASSISTANT <a href="https://github.com/lrei/legal-AI">lrei/legal-AI</a></td>
 </tr>
 </tbody>
 </table></markdown-accessiblity-table>
 <h3 dir="auto">Requirements</h3>
 <ul dir="auto">
-<li><strong>Python</strong> 3.9+</li>
+<li><strong>Python</strong> 3.10+</li>
 <li><strong>OpenAI API key</strong> (required to generate model responses)</li>
 <li>(Optional) <strong>Docker</strong> Desktop for containerized run</li>
 </ul>
 <h3 dir="auto">Software</h3>
 <ul dir="auto">
-<li>Clone: <code class="notranslate">git clone https://github.com/lrei/legal-AI</code> (the upstream README shows a clone of the original fork; use this repo URL for JSI).</li>
+<li>Clone: <code class="notranslate">git clone https://github.com/lrei/legal-AI</code>.</li>
 <li>Install deps: <code class="notranslate">pip install -r package_requirements.txt</code></li>
 </ul>
 <h3 dir="auto">Summary of installation steps</h3>
@@ -97,6 +101,7 @@
 <h3 dir="auto">Detailed steps</h3>
 <p dir="auto"><strong>Option A — Local (venv)</strong></p>
 <div class="highlight highlight-source-shell" dir="auto"><pre class="notranslate"><span class="pl-c1">cd</span> legal-AI
+<span class="pl-c"><span class="pl-c">#</span> Name the virtual environment myenv</span>
 python -m venv .venv
 <span class="pl-c"><span class="pl-c">#</span> Activate (Windows): .venv\Scripts\activate</span>
 <span class="pl-c"><span class="pl-c">#</span> Activate (Unix): source .venv/bin/activate</span>
@@ -116,7 +121,8 @@ docker run -d -p 8001:8001 --name legal-ai-container legal-ai-app
 <li>Open the UI at <code class="notranslate">http://localhost:8001/</code>.</li>
 <li>Enter your legal query and your <strong>OpenAI API key</strong>.</li>
 <li>Submit to see the <strong>retrieved legal articles</strong>, the <strong>constructed prompt</strong>, and the <strong>LLM response</strong>.</li>
-<li>(Testing app) Configure model, temperature, max tokens, and embedding/re-ranker models as needed.</li>
+<li>List all the settings in the testing app.</li>
+<li>For programmatic use, edit the parameters in api_script.py and run python api_script.py while an app is running.</li>
 </ol>
 <h2 dir="auto"><strong>Other Information</strong></h2>
 <ul dir="auto">

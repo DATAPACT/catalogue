@@ -16,13 +16,18 @@ the same call.
 Every endpoint annotated with `@Audited` is a CPS tool. Each call produces **exactly one** event,
 written once the response status is known:
 
-- calls that reach the endpoint are recorded by `AuditFilter`, a RESTEasy Reactive response filter;
+- calls that reach the endpoint are recorded by `AuditFilter`, a Quarkus REST (formerly RESTEasy
+  Reactive) response filter;
 - calls that security rejects (no token: 401, missing role: 403) are recorded by
-  `DeniedAccessAuditor`. Quarkus 2.10 rejects these right after routing, before any filter runs and
-  before the matched method is known, so this class maps them by request line through
-  `AuditedRoutes`, an index built at startup from the endpoints' own annotations. It then delegates
-  to Quarkus' own mappers, so the 401/403 responses themselves are unchanged. These events have no
-  `durationMs`, and their log lines carry no `requestId` MDC value.
+  `DeniedAccessAuditor`. On Quarkus 2.10, security rejected these right after routing, before any
+  filter ran and before the matched method was known, so this class maps them by request line
+  through `AuditedRoutes`, an index built at startup from the endpoints' own annotations. It then
+  delegates to Quarkus' own mappers, so the 401/403 responses themselves are unchanged. These events
+  have no `durationMs`, and their log lines carry no `requestId` MDC value.
+  *Quarkus 3.40:* `AuditTrailTest` still passes, i.e. every rejected call yields exactly one
+  `DENIED` event with the right status. The relative order of security and filters was **not**
+  re-examined on 3.40, and the design does not rely on it: `AuditContext.markRecorded()` lets only
+  the first of the two recorders write.
 
 | `action`        | Endpoint                          |
 |-----------------|-----------------------------------|
@@ -122,7 +127,8 @@ is:
 > The block below belongs in `src/main/resources/application.yml`, merged into the existing
 > `quarkus:` and `quarkus.http:` keys. YAML rejects duplicate keys, so edit the existing
 > `cors.exposed-headers` line rather than adding a second `http:` block.
-> The whole block has been verified with Quarkus 2.10, in tests and in a production build. Because
+> The whole block was verified with Quarkus 2.10 and again with Quarkus 3.40 (`AuditLogFileTest` loads
+> this logging setup, and the packaged jar boots with it without configuration warnings). Because
 > the `%test` override keeps the `AUDIT` handler enabled, every `./mvnw test` builds the app with this
 > logging setup, so a change that breaks it fails the tests rather than the deployment.
 >
@@ -147,7 +153,7 @@ quarkus:
     handler:
       file:
         AUDIT:
-          enable: ${AUDIT_LOG_FILE_ENABLED:true}
+          enabled: ${AUDIT_LOG_FILE_ENABLED:true}
           path: ${AUDIT_LOG_PATH:logs/audit.log}
           format: "%s%n"                 # each message is already one JSON object
           rotation:
@@ -179,8 +185,10 @@ quarkus:
 Do not add `quarkus-logging-json` (JSON console output) to this project. In Quarkus 2.10, combining it
 with a named file handler such as `AUDIT` breaks every dev-mode and test build with
 `You cannot invoke getValue() directly on an object returned from the bytecode recorder`
-(`LoggingSetupRecorder.configureFileHandler`, called from `initializeBuildTimeLogging`). The audit
-file does not need it: each event is already serialised to JSON by `AuditLogger`.
+(`LoggingSetupRecorder.configureFileHandler`, called from `initializeBuildTimeLogging`). This was
+observed on 2.10 and **not re-checked on 3.40**; try it in a throwaway branch before relying on
+either outcome. The audit file does not need it: each event is already serialised to JSON by
+`AuditLogger`.
 
 Environment variables:
 
