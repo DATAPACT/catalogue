@@ -1,0 +1,78 @@
+<h1 dir="auto">Policy Engine</h1>
+<p dir="auto">Powered by</p>
+<p dir="auto"><a href="https://dips.soton.ac.uk/#home" rel="nofollow"><img src="./images/UniSouthampton.png" alt="UoSLOGO" style="max-width: 100%;"></a></p>
+<h2 dir="auto"><strong>General Description</strong></h2>
+<p dir="auto">The Policy Engine provides an integrated suite of functionalities to inspect, process and use ODRL policies.<br>
+The core components of the ODRL Engine are:</p>
+<ul dir="auto">
+<li><strong>The OVAL Policy Evaluator</strong> A comprehensive and semantically-grounded ODRL Evaluator that supports both the Monitoring<br>
+and the Access Control scenarios and includes reasoning.
+<ul dir="auto">
+<li>In <strong>Monitoring Mode</strong> it can parse CSV files<br>
+containing a log of events and compute whether such events comply or not with a given ODRL policy. A list of supported<br>
+features can be found <a href="documentation/evaluator_feature_support.md">here</a>.</li>
+<li>With its <strong>Access Control Mode</strong>, it can ingest an access<br>
+request and a policy and provides a report, based on configurable semantics, on whether the access request can be granted, and if yes, under which conditions.</li>
+</ul>
+</li>
+<li><strong>The DIPS ODRL Validator</strong> A utility validator that inspects ODRL files to determine if they are correct RDF files<br>
+containing syntactically correct ODRL files, using SHACL shapes for validation. Generates policy macro-statistics (e.g.<br>
+number and types of rules) if the ODRL file is valid, or else generates a SHACL validation report showing the validation<br>
+errors.</li>
+<li><strong>The DIPS ODRL Generator</strong> A generator of synthetic ODRL policies that can generate ODRL policies of any size based<br>
+on a large amount of configuration options.</li>
+<li><strong>The DIPS State of the World Generator</strong> A generator capable of creating synthetic logs of events of any size based<br>
+on a specific ODRL policy passed as input. The resulting State of the World objects, along with the policy used to<br>
+generate them, can be evaluated by the OVAL Evaluator.</li>
+</ul>
+<h2 dir="auto"><strong>Main Goal/Functionalities</strong></h2>
+<p dir="auto">Currently the following main functionalities are supported:</p>
+<ul dir="auto">
+<li>Validating the correctness of an ODRL policy file against the specification</li>
+<li>Evaluating one or more ODRL policies against a State of the World (like an event log, or a data access request)</li>
+<li>Generating synthetic ODRL policies, and generating synthetic States of the World about policies to be used for testing purposes.</li>
+<li>Generating ODRL Profiles (ontologies) that contain domain-specific vocabulary compatible with this tool.</li>
+</ul>
+<h2 dir="auto"><strong>Commercial Information</strong></h2>
+<markdown-accessiblity-table><table role="table">
+<thead>
+<tr>
+<th>Organisation (s)</th>
+<th>License Nature</th>
+<th>License</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>University of Southampton</td>
+<td>Open Source</td>
+<td>MIT Licence</td>
+</tr>
+</tbody>
+</table></markdown-accessiblity-table>
+<h2 dir="auto"><strong>How To Install</strong></h2>
+<h3 dir="auto">Requirements</h3>
+<p dir="auto">Python, and Docker.</p>
+<h3 dir="auto">Detailed Steps</h3>
+<p dir="auto">The most updated installation instructions can be found <a href="https://github.com/DATAPACT/ODRL-Engine/blob/main/README.md">here</a>.</p>
+<h2 dir="auto">Expected KPIs</h2>
+<markdown-accessiblity-table><table role="table">
+<thead>
+<tr>
+<th>What</th>
+<th>How</th>
+<th>Values</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1) Support Policy Comparison 2) Support different policy evaluation semantics (see paper) and complex language features (such as obligations, duties, remedies, consequence)</td>
+<td>1) fully fledged comparison of policies, supporting all common ODRL features (85% of features, see KPI for policy editor) 2) experiments comparing different semantics and features</td>
+<td>1) at least two semantics and two complex features 2) support of ODRL 2.2 (ODRL Lite and Full ODRL) and main semantics from Jaime et al. Evaluation and Comparison Semantics for ODRL, 2025  </td>
+</tr>
+</tbody>
+</table></markdown-accessiblity-table>
+<p dir="auto">Progress towards KPIs:</p>
+<ul dir="auto">
+<li>04/03/2026: 1) Implemented "refinements" and "constraints" on policy comparison engine 2) the engine currently supports ODRL lite semantics with permissions and prohibitions</li>
+</ul>

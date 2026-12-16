@@ -1,0 +1,150 @@
+<h1 dir="auto">Carbontracker</h1>
+<p dir="auto">Developed and maintained by <a href="https://saintslab.github.io" rel="nofollow">SAINTS Lab</a> at the University of Copenhagen.</p>
+<h2 dir="auto"><strong>General Description</strong></h2>
+<p dir="auto">Carbontracker records the energy use and carbon emissions of machine learning,<br>
+and of any other program. It lets researchers and practitioners see what an<br>
+experiment costs in energy and CO2eq, without the tracking slowing the<br>
+experiment down.</p>
+<p dir="auto">Version 3 is a rewrite. The measuring engine is written in Rust and runs on its<br>
+own thread next to the user's code, so marking work never waits on a reading.<br>
+The Python API of carbontracker 2 is kept, so existing code runs unchanged.</p>
+<p dir="auto">Carbontracker combines two kinds of data:</p>
+<ul dir="auto">
+<li><strong>Power</strong>, measured on the machine: Intel RAPL and NVIDIA NVML on Linux;<br>
+IOReport, macmon and powermetrics on Apple silicon (CPU, GPU, neural engine,<br>
+RAM). Fixed wattages can be given where no counter is available.</li>
+<li><strong>Carbon intensity</strong> of the local electricity grid: Electricity Maps (with an<br>
+API key), the open sources Energy-Charts (Europe), Energinet (DK) and NESO<br>
+(GB), and a built-in country average as the last resort.</li>
+</ul>
+<h2 dir="auto"><strong>Related Compliance Aspects</strong></h2>
+<p dir="auto">Carbontracker supports transparent reporting of the energy use and emissions<br>
+of computational work, for research papers, institutional sustainability<br>
+reporting and ESG disclosures. <code class="notranslate">carbontracker report</code> writes a ready-made<br>
+statement of a project's energy use and emissions.</p>
+<p dir="auto">Every figure is traceable. Each value is labelled by how it was obtained<br>
+(<code class="notranslate">live</code>, <code class="notranslate">stated</code>, <code class="notranslate">modelled</code> or <code class="notranslate">fallback</code>), each run's record names the<br>
+provider of every source, and each emissions figure states what it counts:<br>
+direct CO2 or lifecycle CO2eq, as published by the grid data provider. Figures<br>
+in different units are never added together. Run records use a versioned<br>
+format that is frozen at 3.0.0, so records written today stay readable by<br>
+later releases.</p>
+<h2 dir="auto"><strong>Main Goal/Functionalities</strong></h2>
+<p dir="auto">Currently the following main functionalities are supported:</p>
+<ul dir="auto">
+<li>Tracking the energy and emissions of a training loop through the<br>
+carbontracker 2 API (<code class="notranslate">epoch_start</code> / <code class="notranslate">epoch_end</code>), with a prediction of the<br>
+whole run after the first epochs.</li>
+<li>Tracking any part of a program as a <em>span</em>: a pipeline stage, a function<br>
+(<code class="notranslate">@track</code>) or a single request to a server. Spans can be nested, and<br>
+concurrent spans share the energy used while they overlap.</li>
+<li>Stopping a run before it exceeds a carbon budget, using the live prediction<br>
+(<code class="notranslate">tracker.predict()</code>).</li>
+<li>Tracking any command without code changes: <code class="notranslate">carbontracker &lt;command&gt;</code>.</li>
+<li>Profiling short, consecutive stages (profiler mode), with the idle draw<br>
+measured and subtracted.</li>
+<li>Reporting: <code class="notranslate">carbontracker report</code> sums recorded runs, groups them by span,<br>
+exports CSV, and writes a ready-made sentence for papers.</li>
+<li>Reading runs back in Python with <code class="notranslate">report()</code>: spans, epochs, energy per<br>
+device and every raw reading, ready for analysis (e.g. <code class="notranslate">to_pandas()</code>).</li>
+</ul>
+<h2 dir="auto"><strong>Architecture</strong></h2>
+<p dir="auto">Carbontracker 3 is a Rust workspace with a Python package on top:</p>
+<ul dir="auto">
+<li><strong>Engine</strong>: integrates power over time into energy, pairs it with the grid's<br>
+carbon intensity, and charges it to spans. It runs on its own thread, and<br>
+each source is read on a separate worker thread, so starting and ending a<br>
+span never waits on a reading.</li>
+<li><strong>Providers</strong>: probe the machine for power sources (RAPL, NVML, IOReport,<br>
+macmon, powermetrics, or fixed wattages) and the grid for intensity sources<br>
+(Electricity Maps, Energy-Charts, Energinet, NESO, country average), and pick<br>
+the best available for each.</li>
+<li><strong>Run</strong>: a run's lifecycle, its console output, predictions, and the record<br>
+it writes: one JSON-lines file per run (<code class="notranslate">run-&lt;id&gt;.ct</code>), written line by line<br>
+so a crashed run still leaves a usable log. Reports are computed from these<br>
+records.</li>
+<li><strong>Frontends</strong>: the Python package (<code class="notranslate">carbontracker</code>, built with PyO3) and the<br>
+<code class="notranslate">carbontracker</code> command-line tool share the same engine and record format.</li>
+</ul>
+<p dir="auto">Everything runs on the user's machine. Network access is only used to look up<br>
+the grid's carbon intensity and, when no location is given, the machine's<br>
+location from its IP address.</p>
+<h2 dir="auto"><strong>Screenshots</strong></h2>
+<p dir="auto">n/a</p>
+<h2 dir="auto"><strong>Commercial Information</strong></h2>
+<p dir="auto">The software is developed and maintained by the University of Copenhagen and is distributed as an Open Source project under the MIT License.</p>
+<h2 dir="auto"><strong>Expected KPIs</strong></h2>
+<markdown-accessiblity-table><table role="table">
+<thead>
+<tr>
+<th align="left">Optimization Objective</th>
+<th align="left">Process</th>
+<th align="left">Values</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td align="left">Release of carbontracker 3.0.0</td>
+<td align="left">Public, tagged release with installable packages and documentation</td>
+<td align="left">Version 3.0.0 released</td>
+</tr>
+<tr>
+<td align="left">Profiling of energy consumption and carbon footprint of AI pipelines</td>
+<td align="left">Energy reported by carbontracker compared with an external hardware power measurement, over a range of workloads</td>
+<td align="left">Measurement of energy consumption correlated with hardware measurements (correlation &gt; 0.9)</td>
+</tr>
+</tbody>
+</table></markdown-accessiblity-table>
+<p dir="auto">Progress towards KPIs:</p>
+<ul dir="auto">
+<li>2026-12-08: 1) In progress 2) In progress</li>
+</ul>
+<h2 dir="auto"><strong>Related Project Links</strong></h2>
+<ul dir="auto">
+<li>Source code of the 3.0.0 preview: <a href="https://github.com/dadyownes15/carbontracker_3">https://github.com/dadyownes15/carbontracker_3</a> (release <a href="https://github.com/dadyownes15/carbontracker_3/releases/tag/v3.0.0.dev4">v3.0.0.dev4</a>)</li>
+<li>CarbonTracker GitHub repository (versions up to 2.4.7): <a href="https://github.com/saintslab/carbontracker">https://github.com/saintslab/carbontracker</a></li>
+</ul>
+<h2 dir="auto"><strong>How To Install</strong></h2>
+<p dir="auto">Requirements:</p>
+<ul dir="auto">
+<li>Python 3.9 or later</li>
+<li>Linux with Intel CPUs (RAPL) and/or NVIDIA GPUs, or macOS on Apple silicon</li>
+<li>Optional: an <a href="https://www.electricitymaps.com" rel="nofollow">Electricity Maps</a> API key for<br>
+live grid data. Without one, open sources or the country average are used.</li>
+</ul>
+<p dir="auto">Install the pre-built wheel (Linux x86_64 and Arm, macOS on Apple silicon):</p>
+<div class="highlight highlight-source-shell" dir="auto"><pre class="notranslate">pip install --no-index --find-links https://github.com/dadyownes15/carbontracker_3/releases/expanded_assets/v3.0.0.dev4 carbontracker</pre></div>
+<p dir="auto">On Linux, the CPU's energy counters are readable by root only on most systems.<br>
+To measure the CPU as a normal user, run this once after each boot:</p>
+<div class="highlight highlight-source-shell" dir="auto"><pre class="notranslate">sudo chmod o+r /sys/class/powercap/intel-rapl:<span class="pl-k">*</span>/energy_uj</pre></div>
+<p dir="auto">Optionally save an Electricity Maps key and check which sources the machine<br>
+offers:</p>
+<div class="highlight highlight-source-shell" dir="auto"><pre class="notranslate">carbontracker init
+carbontracker check</pre></div>
+<p dir="auto">The most up-to-date installation instructions can be found<br>
+<a href="https://github.com/dadyownes15/carbontracker_3/blob/v3.0.0.dev4/README.md">here</a>.</p>
+<h2 dir="auto"><strong>How To Use</strong></h2>
+<p dir="auto">Track a training loop with the carbontracker 2 API:</p>
+<div class="highlight highlight-source-python" dir="auto"><pre class="notranslate"><span class="pl-k">from</span> <span class="pl-s1">carbontracker</span> <span class="pl-k">import</span> <span class="pl-v">CarbonTracker</span>
+
+<span class="pl-s1">tracker</span> <span class="pl-c1">=</span> <span class="pl-en">CarbonTracker</span>(<span class="pl-s1">epochs</span><span class="pl-c1">=</span><span class="pl-s1">max_epochs</span>, <span class="pl-s1">log_dir</span><span class="pl-c1">=</span><span class="pl-s">"logs"</span>)
+<span class="pl-k">for</span> <span class="pl-s1">epoch</span> <span class="pl-c1">in</span> <span class="pl-en">range</span>(<span class="pl-s1">max_epochs</span>):
+    <span class="pl-s1">tracker</span>.<span class="pl-c1">epoch_start</span>()
+    <span class="pl-c"># Your model training.</span>
+    <span class="pl-s1">tracker</span>.<span class="pl-c1">epoch_end</span>()
+<span class="pl-s1">tracker</span>.<span class="pl-c1">stop</span>()</pre></div>
+<p dir="auto">Or track any command without changing it, and sum the recorded runs:</p>
+<div class="highlight highlight-source-shell" dir="auto"><pre class="notranslate">carbontracker python train.py
+carbontracker report logs</pre></div>
+<p dir="auto">The full user guide, including spans, servers, profiler mode and all options,<br>
+is in the <a href="https://github.com/dadyownes15/carbontracker_3/blob/v3.0.0.dev4/README.md">README</a>.</p>
+<h2 dir="auto"><strong>Other Information</strong></h2>
+<ul dir="auto">
+<li><a href="User%20documentation.md">User documentation</a></li>
+<li><a href="2nd%20Year%20Technical%20Release.md">2nd Year Technical Release</a></li>
+<li><a href="2nd%20Year%20Release%20Summary.md">2nd Year Release Summary</a></li>
+</ul>
+<h2 dir="auto"><strong>OpenAPI Specification</strong></h2>
+<p dir="auto">n/a</p>
+<h2 dir="auto"><strong>Additional Links</strong></h2>
+<p dir="auto"><a href="https://arxiv.org/abs/2007.03051" rel="nofollow">Anthony, L. F. W., Kanding, B., &amp; Selvan, R. (2020). Carbontracker: Tracking and Predicting the Carbon Footprint of Training Deep Learning Models. arXiv preprint arXiv:2007.03051.</a></p>

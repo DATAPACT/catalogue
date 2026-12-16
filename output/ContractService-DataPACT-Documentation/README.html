@@ -1,0 +1,50 @@
+<h1 dir="auto">Contract Service</h1>
+<p dir="auto">Powered by</p>
+<p dir="auto"><a href="https://dips.soton.ac.uk/#home" rel="nofollow"><img src="./images/UniSouthampton.png" alt="UoSLOGO" style="max-width: 100%;"></a></p>
+<h2 dir="auto"><strong>General Description</strong></h2>
+<p dir="auto">The Contract Service is a Python/FastAPI service for creating, storing and managing data sharing and consent-related contracts. It combines structured participant and policy information with natural-language contract text, stores contracts in MongoDB, and exposes APIs for retrieval, updates, signature recording and PDF download. The Negotiation Manager uses it to generate contracts from negotiated terms; the Consent Manager can use it for consent-related agreements.</p>
+<p dir="auto">The Y2 update introduces Keycloak authentication and user mapping, improves organisation and email handling, and updates deployment prefixes, ODRL translation and validity-period formatting.</p>
+<h2 dir="auto"><strong>Commercial Information</strong></h2>
+<markdown-accessiblity-table><table role="table">
+<thead>
+<tr>
+<th>Organisation (s)</th>
+<th>License Nature</th>
+<th>License</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>University of Southampton</td>
+<td>Open Source</td>
+<td>MIT Licence</td>
+</tr>
+</tbody>
+</table></markdown-accessiblity-table>
+<h2 dir="auto"><strong>How To Install</strong></h2>
+<h3 dir="auto">Requirements</h3>
+<p dir="auto">Python, Docker and Docker Compose. The service integrations are described in the <a href="2nd%20Year%20Technical%20Release.md">Technical Release</a>.</p>
+<h3 dir="auto">Detailed Steps</h3>
+<p dir="auto">Installation and usage instructions are available in the <a href="User%20documentation.md">User Documentation</a>.</p>
+<h2 dir="auto">Expected KPIs</h2>
+<markdown-accessiblity-table><table role="table">
+<thead>
+<tr>
+<th>What</th>
+<th>How</th>
+<th>Target</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Policy management expressiveness: represent data processing terms in machine-processable form</td>
+<td>Aggregate and analyse a corpus of more than 100 data sharing/data processing agreements</td>
+<td>Represent more than 15% of contractual clauses and privacy policies in an average agreement in machine-processable form</td>
+</tr>
+</tbody>
+</table></markdown-accessiblity-table>
+<p dir="auto">Progress towards KPIs:</p>
+<ul dir="auto">
+<li>04/03/2026: Collected a corpus of data sharing agreements.</li>
+<li>08/12/2026: Improved support for machine-processable contractual terms through updated ODRL translation and contract validity-period formatting, with Keycloak authentication and shared user mapping supporting integration with the Negotiation Manager and Consent Manager.</li>
+</ul>
