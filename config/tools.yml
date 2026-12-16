@@ -32,7 +32,7 @@ tools:
     branch: "main"
     readme_path: "docs/README.md"
     docs_root: "docs"
-  - repo: "SIM-PIPE"
+  - repo: "SIMPIPE"
     mainfile: "README.html"
     name: "SIM-PIPE"
     category: "PipelineR"      
