@@ -1,0 +1,203 @@
+<div dir="auto">
+  <h1 dir="auto">SIM-PIPE</h1>
+  <a href="https://www.sintef.no/" rel="nofollow">
+    <img src="./images/sim-pipe_logo.png" alt="SIM-PIPE logo" width="300" style="max-width: 100%;">
+  </a>
+</div>
+<h2 dir="auto"><strong>General Description</strong></h2>
+<p dir="auto">SIM-PIPE is a sandbox for testing data pipelines before they go to production. Users upload a pipeline made of software containers, run it on sample input and get per-step metrics for CPU, memory, network, run time and estimated energy use. The results show which steps are bottlenecks and what resources the full pipeline will need.</p>
+<p dir="auto">Version <a href="https://github.com/DataCloud-project/SIM-PIPE/tree/0.6.0">0.6.0</a> is the DataPACT end-of-year 2 release. It adds three things to the dry-run workflow. SIM-PIPE can run a pipeline step on an emulated node, a virtual machine with a chosen operating system, CPU count and memory size. It can send the input or output of a step to the DataPACT Moose service, which finds personal data in the text and returns a state-of-the-world (SotW) report that policy tools can check against ODRL policies. It can also import a pipeline from the DataPACT inLUMEN tool when a project is created.</p>
+<p dir="auto">Source code: <a href="https://github.com/DataCloud-project/SIM-PIPE">https://github.com/DataCloud-project/SIM-PIPE</a></p>
+<h2 dir="auto"><strong>Related Compliance aspects</strong></h2>
+<ul dir="auto">
+<li>Personal data detection in pipeline step inputs and outputs through the Moose named entity recognition (NER) API, using the Data Privacy Vocabulary (DPV) schema</li>
+<li>A SotW report in CSV form for each analysed file, with ODRL columns (date and time, party, action, asset, contained data category, purpose) for policy compliance checks</li>
+<li>Per-step energy and carbon estimates through Carbontracker</li>
+<li>Dry runs execute in isolated containers. A gVisor runtime class can sandbox them further on clusters that support it</li>
+</ul>
+<h2 dir="auto"><strong>Main Goal/Functionalities</strong></h2>
+<ul dir="auto">
+<li>Run each step of a container-based pipeline in a sandbox with sample input</li>
+<li>Record metrics for every step and show them in the web interface to find bottlenecks</li>
+<li>Estimate the resources a pipeline needs by calculating step performance per resource used</li>
+<li>Create emulated nodes (virtual machines with Ubuntu 18.04 to 24.04, chosen CPU count and memory) and run dry runs on them to test a pipeline on different hardware profiles</li>
+<li>Analyse step inputs and outputs for personal data with Moose, store the report next to the file and download the SotW CSV</li>
+<li>Import a pipeline version from inLUMEN when creating a project, then review and edit the workflow before saving</li>
+<li>Manage the Moose, OpenRouter and inLUMEN API keys from the web interface</li>
+<li>Optional Keycloak login, set in the Helm values, with each user's projects and data kept apart</li>
+<li>Run on a laptop (Debian, Ubuntu, macOS or Windows through WSL2) or on any Kubernetes cluster through a Helm chart</li>
+</ul>
+<h2 dir="auto"><strong>Architecture</strong></h2>
+<p dir="auto"><a target="_blank" rel="noopener noreferrer" href="./images/sim-pipe_architecture.png"><img src="./images/sim-pipe_architecture.png" alt="SIM-PIPE architecture" style="max-width: 100%;"></a></p>
+<p dir="auto">SIM-PIPE is built from these components:</p>
+<ul dir="auto">
+<li><strong>Controller.</strong> A Node.js service with a GraphQL API that coordinates dry runs, projects, emulated nodes and metric retrieval. Each user's data is kept apart with Kubernetes labels.</li>
+<li><strong>Web interface.</strong> A SvelteKit application at <a href="http://localhost:8088" rel="nofollow">http://localhost:8088</a> for creating projects, running and monitoring dry runs, browsing artifacts and inspecting metrics.</li>
+<li><strong>Argo Workflows.</strong> Schedules and runs the containerised pipeline steps. Pipelines are Argo Workflow YAML files with DAG-based ordering, parameters and artifact passing between steps.</li>
+<li><strong>Kubernetes.</strong> Every pipeline step runs as a pod. K3s is the recommended distribution for local and single-node installs, and any standard Kubernetes distribution works.</li>
+<li><strong>MinIO.</strong> S3-compatible storage for pipeline inputs, outputs, intermediate data and reports.</li>
+<li><strong>Prometheus and cAdvisor.</strong> cAdvisor samples CPU, memory, network and filesystem use of each container at high frequency, and Prometheus stores the time series.</li>
+<li><strong>Carbontracker.</strong> A FastAPI service that estimates the energy use and carbon footprint of each step.</li>
+<li><strong>PostgreSQL.</strong> Holds the archive of completed Argo runs.</li>
+<li><strong>Emulated nodes.</strong> QEMU or WSL2 virtual machines that join the cluster as k3s nodes. The feature can be turned off with <code class="notranslate">controller.virtualization.enabled</code>.</li>
+<li><strong>Keycloak (optional).</strong> OIDC authentication. When it is enabled, users log in through Keycloak and their data is kept apart by their Keycloak user ID. It is off in the default installation.</li>
+</ul>
+<p dir="auto">The architecture diagram and <a href="https://github.com/DataCloud-project/SIM-PIPE/blob/main/ARCHITECTURE.md">ARCHITECTURE.md</a> predate this release. They still show SFTPGo, which 0.6.0 removed, and do not show emulated nodes, Moose or inLUMEN.</p>
+<h2 dir="auto"><strong>Component Definition</strong></h2>
+<p dir="auto">SIM-PIPE belongs to the PipelineR group of DataPACT tools and is the testing and profiling step before a pipeline is deployed. Pipeline steps written and configured with other DataPACT tools can be submitted to SIM-PIPE as Argo Workflow dry runs, where they run in a sandbox and are measured. The CPU, memory, network and carbon figures help decide how many resources to allocate and which steps to optimise before deployment to the target infrastructure. SIM-PIPE can import pipelines from inLUMEN, and it calls the Moose API for personal data detection. The SotW CSV it produces is meant as input for policy monitoring tools such as the DataPACT ODRL-Engine, which checks a CSV state of the world against an ODRL policy. This lets a policy be checked against what a pipeline step actually produced.</p>
+<h2 dir="auto"><strong>Screenshots</strong></h2>
+<p dir="auto"><a target="_blank" rel="noopener noreferrer" href="./images/dry-run-results.png"><img src="./images/dry-run-results.png" alt="Dry run results in the SIM-PIPE web interface" style="max-width: 100%;"></a></p>
+<p dir="auto">The dry run page shows the pipeline graph and, for each step, the run time, CO₂ and energy estimates, status, input and output files. The Data Analysis column starts the personal data analysis of an input or output file.</p>
+<h2 dir="auto"><strong>Commercial Information</strong></h2>
+<markdown-accessiblity-table><table role="table">
+<thead>
+<tr>
+<th>Organisation (s)</th>
+<th>License Nature</th>
+<th>License</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SINTEF</td>
+<td>Open Source</td>
+<td>Apache License 2.0</td>
+</tr>
+</tbody>
+</table></markdown-accessiblity-table>
+<h2 dir="auto"><strong>Expected KPIs</strong></h2>
+<markdown-accessiblity-table><table role="table">
+<thead>
+<tr>
+<th>What (types)</th>
+<th>How (Process)</th>
+<th>Values</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Data/AI pipelines profiling and compliance evaluation</td>
+<td>Questionnaire about usability and ease of use: Brooke, J. (1996). SUS: A quick and dirty usability scale. Usability evaluation in industry, 189(194), 4-7</td>
+<td>A mean SUS score of at least 80 across 20 participants, with no more than 20% of individual scores below 70</td>
+</tr>
+</tbody>
+</table></markdown-accessiblity-table>
+<p dir="auto">Progress towards KPIs:</p>
+<ul dir="auto">
+<li>04/03/2026: Integrations with LionLinker were completed and new buttons were added to show the information collected by the data analysis. The new UI/UX features were demonstrated to users within the project. Assessment of the KPI is planned for the end of year 2, with a final assessment in year 3.</li>
+<li>16/12/2026: Release 0.6.0 added emulated nodes, personal data analysis of step inputs and outputs with SotW export, pipeline import from inLUMEN and Keycloak login. The SUS assessment has not been carried out yet.</li>
+</ul>
+<h2 dir="auto"><strong>Related Project Links</strong></h2>
+<markdown-accessiblity-table><table role="table">
+<thead>
+<tr>
+<th>Project Links</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Software GitHub repository: <a href="https://github.com/DataCloud-project/SIM-PIPE">https://github.com/DataCloud-project/SIM-PIPE</a></td>
+</tr>
+<tr>
+<td>Release tag 0.6.0: <a href="https://github.com/DataCloud-project/SIM-PIPE/tree/0.6.0">https://github.com/DataCloud-project/SIM-PIPE/tree/0.6.0</a></td>
+</tr>
+<tr>
+<td>Releases: <a href="https://github.com/DataCloud-project/SIM-PIPE/releases">https://github.com/DataCloud-project/SIM-PIPE/releases</a></td>
+</tr>
+<tr>
+<td>Controller (GraphQL API, emulated nodes, Moose and inLUMEN integrations): <a href="https://github.com/DataCloud-project/SIM-PIPE/tree/main/controller">https://github.com/DataCloud-project/SIM-PIPE/tree/main/controller</a></td>
+</tr>
+<tr>
+<td>Web interface: <a href="https://github.com/DataCloud-project/SIM-PIPE/tree/main/frontend">https://github.com/DataCloud-project/SIM-PIPE/tree/main/frontend</a></td>
+</tr>
+<tr>
+<td>Helm chart source: <a href="https://github.com/DataCloud-project/SIM-PIPE/tree/main/charts/simpipe">https://github.com/DataCloud-project/SIM-PIPE/tree/main/charts/simpipe</a></td>
+</tr>
+<tr>
+<td>Example pipelines: <a href="https://github.com/DataCloud-project/SIM-PIPE/tree/main/examples">https://github.com/DataCloud-project/SIM-PIPE/tree/main/examples</a></td>
+</tr>
+<tr>
+<td>Helm chart: <code class="notranslate">oci://ghcr.io/datacloud-project/simpipe</code> (version 0.6.0)</td>
+</tr>
+<tr>
+<td>Changelog: <a href="https://github.com/DataCloud-project/SIM-PIPE/blob/main/CHANGELOG.md">https://github.com/DataCloud-project/SIM-PIPE/blob/main/CHANGELOG.md</a></td>
+</tr>
+<tr>
+<td>Moose API documentation: <a href="https://moose.zooverse.dev/docs" rel="nofollow">https://moose.zooverse.dev/docs</a></td>
+</tr>
+<tr>
+<td>DataPACT project: <a href="https://cordis.europa.eu/project/id/101189771" rel="nofollow">https://cordis.europa.eu/project/id/101189771</a></td>
+</tr>
+</tbody>
+</table></markdown-accessiblity-table>
+<h2 dir="auto"><strong>How To Install</strong></h2>
+<h3 dir="auto">Requirements</h3>
+<ul dir="auto">
+<li>Debian or Ubuntu, or macOS with <a href="https://brew.sh/" rel="nofollow">Homebrew</a> (the install script uses Colima). Windows users can install through WSL2 with a Debian-based distribution</li>
+<li>Python 3</li>
+<li>For a cluster install: Kubernetes and Helm. SIM-PIPE is developed on k3s</li>
+<li>On Linux, your own Docker installation if you want to build container images locally. The install script sets up k3s with containerd and does not install Docker</li>
+<li>Optional: a Moose API key and an OpenRouter API key for personal data analysis</li>
+<li>Optional: an inLUMEN instance, its client secret and an LLM API key for pipeline import</li>
+<li>Optional: a Linux host with hardware KVM (<code class="notranslate">/dev/kvm</code>) and <code class="notranslate">/dev/net/tun</code>, or WSL2 on Windows, for emulated nodes</li>
+</ul>
+<h3 dir="auto">Detailed steps</h3>
+<p dir="auto">The install scripts support Debian/Ubuntu (k3s) and macOS (Colima). For other distributions, use the Helm install below.</p>
+<div class="highlight highlight-source-shell" dir="auto"><pre class="notranslate">git clone --branch 0.6.0 https://github.com/DataCloud-project/SIM-PIPE.git
+<span class="pl-c1">cd</span> SIM-PIPE
+python3 install.py
+python3 start.py</pre></div>
+<p dir="auto"><code class="notranslate">install.py</code> installs the missing tools. On Debian/Ubuntu it installs Ansible, then k3s with its bundled containerd, Helm, the Argo CLI and socat. It then asks for the optional Moose and OpenRouter API keys and installs the Helm chart with <code class="notranslate">charts/simpipe/values.yaml</code>. Leave the keys blank to skip them and add them later in the web interface. On macOS it installs kubectl, Colima, Helm, the Argo CLI and Docker with Homebrew.</p>
+<p dir="auto"><code class="notranslate">start.py</code> runs <code class="notranslate">install.py</code>, starts Colima with Kubernetes on macOS, installs or upgrades the Helm chart and waits for the SIM-PIPE pods. On Linux it does not start k3s for you. On macOS the scripts do not ask for the API keys. Add them on the API tokens page.</p>
+<p dir="auto">Set <code class="notranslate">KUBECONFIG</code> to point to your cluster. The scripts fall back to <code class="notranslate">~/.kube/config</code> or <code class="notranslate">/etc/rancher/k3s/k3s.yaml</code> if they exist. If the k3s kubeconfig is not readable, <code class="notranslate">install.py</code> asks before it changes the file's permissions.</p>
+<p dir="auto">To reach the services from your machine, run:</p>
+<div class="highlight highlight-source-shell" dir="auto"><pre class="notranslate">python3 forwarding.py</pre></div>
+<p dir="auto"><strong>Install on an existing Kubernetes cluster.</strong> Use a clean cluster if you can. Create the secrets you need first (see <code class="notranslate">secrets_manager.py</code> and the <a href="https://github.com/DataCloud-project/SIM-PIPE/blob/main/README.md#secrets-and-api-tokens">secrets table</a>), then install the chart:</p>
+<div class="highlight highlight-source-shell" dir="auto"><pre class="notranslate"><span class="pl-c"><span class="pl-c">#</span> Released chart</span>
+helm install simpipe oci://ghcr.io/datacloud-project/simpipe --version 0.6.0 -f charts/simpipe/values.yaml
+<span class="pl-c"><span class="pl-c">#</span> or the chart in the repository</span>
+helm install simpipe ./charts/simpipe -f charts/simpipe/values.yaml</pre></div>
+<p dir="auto">Review these defaults in <code class="notranslate">charts/simpipe/values.yaml</code> before you install on a shared cluster:</p>
+<ul dir="auto">
+<li><code class="notranslate">controller.virtualization.enabled</code> is <code class="notranslate">true</code>. The controller then runs privileged with host mounts for <code class="notranslate">/dev/kvm</code>, <code class="notranslate">/dev/net/tun</code> and <code class="notranslate">/proc</code>. Set it to <code class="notranslate">false</code> if you do not need emulated nodes.</li>
+<li><code class="notranslate">controller.keycloak.oauth2IssuerEndpoint</code> is empty, which turns authentication off.</li>
+<li><code class="notranslate">controller.inlumen.endpoint</code> points to a development server. Set it to your own inLUMEN instance, or clear <code class="notranslate">controller.inlumen.clientId</code> to turn the integration off.</li>
+<li>MinIO is enabled with default credentials.</li>
+<li>Carbontracker, the cAdvisor bridge and Argo Workflows are enabled.</li>
+</ul>
+<h2 dir="auto"><strong>How To Use</strong></h2>
+<p dir="auto">While <code class="notranslate">forwarding.py</code> runs, open <a href="http://localhost:8088/" rel="nofollow">http://localhost:8088/</a> in a browser.</p>
+<ol dir="auto">
+<li>Create a project for your pipeline. Upload an Argo Workflow template or import one from inLUMEN.</li>
+<li>Start a dry run with sample input. Pick an emulated node if you want the run on a specific hardware profile.</li>
+<li>Open the dry run to see the pipeline graph, logs, metrics per step and energy estimates.</li>
+<li>In the Data Analysis column, select an input or output file of a step to run the Moose analysis and see detected personal data. The report is stored next to the file and the SotW CSV can be downloaded.</li>
+</ol>
+<p dir="auto">From the command line you can run the hello-world example. On macOS with Colima, a Docker build is enough:</p>
+<div class="highlight highlight-source-shell" dir="auto"><pre class="notranslate">docker buildx build -t hello-world examples/hello-world
+argo submit --watch examples/hello-world/hello-world.yaml
+argo logs @latest</pre></div>
+<p dir="auto">On Linux, k3s uses containerd, so import the image after building it:</p>
+<div class="highlight highlight-source-shell" dir="auto"><pre class="notranslate">docker buildx build -t hello-world:latest examples/hello-world
+docker save hello-world:latest <span class="pl-k">|</span> sudo k3s ctr images import -</pre></div>
+<p dir="auto">The full guide is in the <a href="User%20documentation.md">User documentation</a>.</p>
+<h2 dir="auto"><strong>Other Information</strong></h2>
+<h3 dir="auto">Documentation</h3>
+<ul dir="auto">
+<li><a href="User%20documentation.md">User documentation</a></li>
+<li><a href="2nd%20Year%20Technical%20Release.md">2nd Year Technical Release</a></li>
+<li><a href="2nd%20Year%20Release%20Summary.md">2nd Year Release Summary</a></li>
+<li><a href="https://github.com/DataCloud-project/SIM-PIPE/blob/main/ARCHITECTURE.md">Architecture</a></li>
+</ul>
+<h3 dir="auto">Security</h3>
+<p dir="auto">The default installation is not secure. It is meant for a single trusted user on a local machine and has authentication turned off. Before you expose SIM-PIPE on a network, enable Keycloak authentication (set <code class="notranslate">controller.keycloak.oauth2IssuerEndpoint</code> and the <code class="notranslate">frontend.keycloak</code> block in the Helm values) and change the default credentials. The port forwards bind to localhost by default.</p>
+<h3 dir="auto">Verification status</h3>
+<p dir="auto">The Moose analysis, the inLUMEN import and Keycloak login were tested by the development team. The install scripts, the Helm chart, the hello-world example and the web interface were tested with the 0.6.0 release on macOS (Apple silicon) with Colima. The Debian/Ubuntu install, emulated nodes and the upgrade from 0.5.1 were not tested as part of the release.</p>
+<h3 dir="auto">Contact</h3>
+<p dir="auto">Nikolay Nikolov, SINTEF Digital (<a href="https://github.com/nvnikolov">nvnikolov</a> on GitHub). Report issues at <a href="https://github.com/DataCloud-project/SIM-PIPE/issues">https://github.com/DataCloud-project/SIM-PIPE/issues</a>.</p>
+<h3 dir="auto">Acknowledgments</h3>
+<p dir="auto">The development and integration of this tool was funded by the DataPACT project, EC Horizon Europe Grant Agreement No. 101189771 (<a href="https://cordis.europa.eu/project/id/101189771" rel="nofollow">https://cordis.europa.eu/project/id/101189771</a>).</p>
+<h2 dir="auto"><strong>OpenAPI Specification</strong></h2>
+<p dir="auto">n/a. SIM-PIPE exposes a GraphQL API. The schema is in <a href="https://github.com/DataCloud-project/SIM-PIPE/blob/main/controller/src/server/schema.graphql">controller/src/server/schema.graphql</a>.</p>
+<h2 dir="auto"><strong>Additional Links</strong></h2>
+<p dir="auto">n/a</p>
