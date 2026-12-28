@@ -1,3 +1,4 @@
+
 <div dir="auto">
   <h1 dir="auto">inLUMEN: AI-assisted Pipeline Design Editor Tool</h1>
   <a href="https://www.sintef.no/" rel="nofollow">
@@ -24,7 +25,15 @@ screenshot of the editor and the three ways to start, is the<br>
 <li>Durable background pipeline testing through Dagster</li>
 <li>Agents in the backend that suggest design changes that help compliance</li>
 </ul>
-<h2 dir="auto"><strong>Pipeline component model</strong></h2>
+<h2 dir="auto"><strong>Architecture</strong></h2>
+<p dir="auto">The picture below shows the component in the DATAPACT architecture.</p>
+<p dir="auto"><a target="_blank" rel="noopener noreferrer" href="./images/component-image.png"><img src="./images/component-image.png" alt="Component Diagram" style="max-width: 100%;"></a></p>
+<p dir="auto">The current deployment uses a gateway architecture. Frontend and CLI/API clients call only the backend gateway API. The backend owns access to Neo4j and MinIO, brokers code generation and deployment validation through one private codegen service, and submits durable background lifecycle jobs to a private runner service. Configured OpenRouter, Ollama Cloud, or custom OpenAI-compatible LLM providers remain external services reached through the backend/codegen boundary.</p>
+<p dir="auto"><a target="_blank" rel="noopener noreferrer" href="./images/current-architecture.png"><img src="./images/current-architecture.png" alt="Current inLUMEN Architecture" style="max-width: 100%;"></a></p>
+<h2 dir="auto"><strong>Component Definition</strong></h2>
+<p dir="auto">inLUMEN's core functions are provided by agents that use language models to help with pipeline design, translating high-level business-level intents to pure AI/data pipeline design choices. inLUMEN agents reason on user intents and context, draw pipeline steps, and give recommendations according to compliance information provided by the user or via tool integrations. They can also help generate deployment artifacts, making pipelines deployable. The chat dialog window enables human-machine interactions to co-design pipelines. inLUMEN integrates with external DATAPACT tools through public workflow and artifact APIs.</p>
+<p dir="auto"><a target="_blank" rel="noopener noreferrer" href="./images/conceptual_diagram_datapact_lumen.png"><img src="./images/conceptual_diagram_datapact_lumen.png" alt="inLUMEN Architecture" style="max-width: 100%;"></a></p>
+<h3 dir="auto">Pipeline component model</h3>
 <p dir="auto">The graph has exactly five structural node kinds. This small set is intended to<br>
 remain stable:</p>
 <markdown-accessiblity-table><table role="table">
@@ -60,7 +69,7 @@ remain stable:</p>
 <p dir="auto">The initial Flow template catalog contains Condition and Parallel Map. Wait,<br>
 Retry, and Human Approval remain planned templates and do not require new graph<br>
 kinds when introduced.</p>
-<h3 dir="auto">Using Flow components</h3>
+<h4 dir="auto">Using Flow components</h4>
 <p dir="auto">A Flow component changes routing or scheduling; it does not transform the value.<br>
 New Flow components start as a Condition rather than as an ambiguous generic<br>
 node.</p>
@@ -115,7 +124,7 @@ remain available in <a href="../contracts/v3/README.md"><code class="notranslate
 <a href="./reference/formats.md">format reference</a> lists every format and its version. The architecture, format choices,<br>
 compatibility rules, and current-surface inventory are recorded in <a href="./adr/0001-export-output-contracts.md">ADR<br>
 0001</a>.</p>
-<h3 dir="auto">Plugins (third-party tools)</h3>
+<h4 dir="auto">Plugins (third-party tools)</h4>
 <p dir="auto">A Source, Task or Destination can be backed by a <strong>plugin</strong>: a JSON definition<br>
 of a third-party tool that is already deployed behind a REST API (for example the<br>
 JSI Wikifier). The inLUMEN team writes the definition from what the tool owner<br>
@@ -126,14 +135,6 @@ inspector. At run time a platform-owned adapter calls the tool's endpoint. The<b
 Pipeline Designer can use installed plugins when they match a request. See<br>
 <a href="./plugins.md">plugins.md</a> for the manifest format, catalog API contract and a<br>
 local demo.</p>
-<h2 dir="auto"><strong>Architecture</strong></h2>
-<p dir="auto">The picture below shows the component in the DATAPACT architecture.</p>
-<p dir="auto"><a target="_blank" rel="noopener noreferrer" href="./images/component-image.png"><img src="./images/component-image.png" alt="Component Diagram" style="max-width: 100%;"></a></p>
-<p dir="auto">The current deployment uses a gateway architecture. Frontend and CLI/API clients call only the backend gateway API. The backend owns access to Neo4j and MinIO, brokers code generation and deployment validation through one private codegen service, and submits durable background lifecycle jobs to a private runner service. Configured OpenRouter, Ollama Cloud, or custom OpenAI-compatible LLM providers remain external services reached through the backend/codegen boundary.</p>
-<p dir="auto"><a target="_blank" rel="noopener noreferrer" href="./images/current-architecture.png"><img src="./images/current-architecture.png" alt="Current inLUMEN Architecture" style="max-width: 100%;"></a></p>
-<h2 dir="auto"><strong>Component Definition</strong></h2>
-<p dir="auto">inLUMEN's core functions are provided by agents that use language models to help with pipeline design, translating high-level business-level intents to pure AI/data pipeline design choices. inLUMEN agents reason on user intents and context, draw pipeline steps, and give recommendations according to compliance information provided by the user or via tool integrations. They can also help generate deployment artifacts, making pipelines deployable. The chat dialog window enables human-machine interactions to co-design pipelines. inLUMEN integrates with external DATAPACT tools through public workflow and artifact APIs.</p>
-<p dir="auto"><a target="_blank" rel="noopener noreferrer" href="./images/conceptual_diagram_datapact_lumen.png"><img src="./images/conceptual_diagram_datapact_lumen.png" alt="inLUMEN Architecture" style="max-width: 100%;"></a></p>
 <h2 dir="auto"><strong>Screenshots</strong></h2>
 <p dir="auto"><a target="_blank" rel="noopener noreferrer" href="./images/inlumen-editor.jpg"><img src="./images/inlumen-editor.jpg" alt="The inLUMEN pipeline editor" style="max-width: 100%;"></a></p>
 <h2 dir="auto"><strong>Commercial Information</strong></h2>
@@ -202,28 +203,6 @@ local demo.</p>
 </tr>
 </tbody>
 </table></markdown-accessiblity-table>
-<h2 dir="auto"><strong>Development and test suite</strong></h2>
-<p dir="auto">The frontend uses Tailwind CSS 4 through <code class="notranslate">@tailwindcss/postcss</code>, with theme<br>
-configuration in <code class="notranslate">frontend/src/index.css</code>. It requires Safari 16.4+, Chrome<br>
-111+, or Firefox 128+; use an up-to-date browser.</p>
-<p dir="auto">The consolidated regression suite covers backend units and gateway APIs,<br>
-deployment bundle validation, frontend graph and configuration behavior,<br>
-runner lifecycle and artifact handling, frontend lint/type/build checks, and both<br>
-Docker Compose configurations.</p>
-<p dir="auto">Install the test dependencies from the repository root:</p>
-<div class="highlight highlight-source-shell" dir="auto"><pre class="notranslate"><span class="pl-c"><span class="pl-c">#</span> Python 3.11 or newer</span>
-python -m pip install -r requirements-test.txt
-npm ci --prefix frontend</pre></div>
-<p dir="auto">Run every check with one command:</p>
-<div class="highlight highlight-source-shell" dir="auto"><pre class="notranslate">python scripts/run_tests.py</pre></div>
-<p dir="auto">During development, run a smaller part of the suite by selecting a component:</p>
-<div class="highlight highlight-source-shell" dir="auto"><pre class="notranslate">python scripts/run_tests.py --component backend
-python scripts/run_tests.py --component codegen
-python scripts/run_tests.py --component runner
-python scripts/run_tests.py --component frontend
-python scripts/run_tests.py --component compose</pre></div>
-<p dir="auto">The same component checks run automatically for pushes to <code class="notranslate">main</code> and for pull<br>
-requests through GitHub Actions.</p>
 <h2 dir="auto"><strong>How To Install</strong></h2>
 <p dir="auto">Tool is provided as a service.</p>
 <h3 dir="auto">Detailed steps</h3>
@@ -319,6 +298,28 @@ recovery, backups, and the boundaries of the current implementation.</p>
 <p dir="auto">Note: building the containers may take around 5 minutes, please wait until Neo4J is fully started.</p>
 <p dir="auto">Note: Once the installation is complete in dev mode, the local endpoints are localhost:8080 (frontend), localhost:5000 (inLUMEN backend gateway API), localhost:7474/7687 (Neo4J), and localhost:9000/9099 (MinIO). The production Compose file publishes no host port: the frontend and the backend gateway are reachable only on the Compose network (through Cloudflare Tunnel), and Neo4J and MinIO stay private.</p>
 <p dir="auto">Note: To log into MinIO, use the configured root credentials from <code class="notranslate">.env</code>. For security reasons, change these values before using the stack outside local development.</p>
+<h3 dir="auto">Development and test suite</h3>
+<p dir="auto">The frontend uses Tailwind CSS 4 through <code class="notranslate">@tailwindcss/postcss</code>, with theme<br>
+configuration in <code class="notranslate">frontend/src/index.css</code>. It requires Safari 16.4+, Chrome<br>
+111+, or Firefox 128+; use an up-to-date browser.</p>
+<p dir="auto">The consolidated regression suite covers backend units and gateway APIs,<br>
+deployment bundle validation, frontend graph and configuration behavior,<br>
+runner lifecycle and artifact handling, frontend lint/type/build checks, and both<br>
+Docker Compose configurations.</p>
+<p dir="auto">Install the test dependencies from the repository root:</p>
+<div class="highlight highlight-source-shell" dir="auto"><pre class="notranslate"><span class="pl-c"><span class="pl-c">#</span> Python 3.11 or newer</span>
+python -m pip install -r requirements-test.txt
+npm ci --prefix frontend</pre></div>
+<p dir="auto">Run every check with one command:</p>
+<div class="highlight highlight-source-shell" dir="auto"><pre class="notranslate">python scripts/run_tests.py</pre></div>
+<p dir="auto">During development, run a smaller part of the suite by selecting a component:</p>
+<div class="highlight highlight-source-shell" dir="auto"><pre class="notranslate">python scripts/run_tests.py --component backend
+python scripts/run_tests.py --component codegen
+python scripts/run_tests.py --component runner
+python scripts/run_tests.py --component frontend
+python scripts/run_tests.py --component compose</pre></div>
+<p dir="auto">The same component checks run automatically for pull requests and for pushes<br>
+to <code class="notranslate">develop</code> and <code class="notranslate">main</code> through GitHub Actions.</p>
 <h2 dir="auto"><strong>How To Use</strong></h2>
 <p dir="auto">For a supplied-code example that needs no LLM key, follow the<br>
 <a href="prototype-quickstart.md">deterministic walkthrough</a>.</p>
@@ -425,7 +426,7 @@ worker, outside the gateway process.</p>
 <li>Use TLS outside local development. Keep the encryption key in a platform secret store or Docker/Kubernetes secret, not in version control; rotate it with a planned decrypt-and-re-encrypt migration.</li>
 <li>Backend logs intentionally report provider, model, and base URL but not the provider API key.</li>
 </ul>
-<h2 dir="auto"><strong>Gateway API and Swagger</strong></h2>
+<h3 dir="auto">Gateway API and Swagger</h3>
 <p dir="auto">The gateway API is served by the inLUMEN backend API on <code class="notranslate">INLUMEN_API_PORT</code>, which is <code class="notranslate">5000</code> by default.</p>
 <p dir="auto">Required gateway API environment variable when <code class="notranslate">AUTH_ENABLED=false</code>:</p>
 <pre class="notranslate"><code class="notranslate">API_AUTH_TOKEN=change-me-local-token
@@ -495,7 +496,7 @@ curl -X POST http://localhost:5000/simple_chat \
 </ul>
 <p dir="auto">The gateway API does not expose MinIO credentials. When file access is available through MinIO, responses contain temporary signed URLs only.</p>
 <h2 dir="auto"><strong>Other Information</strong></h2>
-<p dir="auto">The current release is 1.0.2, released on 2026-12-03 (<a href="../CHANGELOG.md">changelog</a>), a patch release of 1.0.0, the first stable version, released on 2026-11-29 (<a href="./releases/v1.0.0/release-notes.md">release notes</a>). The DataPACT end-of-year 2 release notes are the <a href="./2nd%20Year%20Technical%20Release.md">2nd Year Technical Release</a> and the <a href="./2nd%20Year%20Release%20Summary.md">2nd Year Release Summary</a>; the user documentation is listed in <a href="./User%20documentation.md">User documentation</a>. What 1.x keeps stable and which releases get security fixes is in the <a href="./support-policy.md">support and versioning policy</a>; known limits are in the <a href="./releases/v1.0.0-rc.1/release-notes.md#known-limits">release notes of the release candidate</a>, and what was not verified is in the <a href="./releases/v1.0.0/release-notes.md#not-verified-in-this-release">release notes of 1.0.0</a>.</p>
+<p dir="auto">The current release is 1.1.2, released on 2026-12-22 (<a href="../CHANGELOG.md">changelog</a>, <a href="./releases/v1.1.2/release-notes.md">release notes</a>), a patch release of 1.1.0 (<a href="./releases/v1.1.0/release-notes.md">release notes</a>), the minor release after 1.0.0, the first stable version, released on 2026-11-29 (<a href="./releases/v1.0.0/release-notes.md">release notes</a>). The DataPACT end-of-year 2 release notes are the <a href="./2nd%20Year%20Technical%20Release.md">2nd Year Technical Release</a> and the <a href="./2nd%20Year%20Release%20Summary.md">2nd Year Release Summary</a>; the user documentation is listed in <a href="./User%20documentation.md">User documentation</a>. What 1.x keeps stable and which releases get security fixes is in the <a href="./support-policy.md">support and versioning policy</a>; known limits are in the <a href="./releases/v1.0.0-rc.1/release-notes.md#known-limits">release notes of the release candidate</a>, and what was not verified is in the <a href="./releases/v1.0.0/release-notes.md#not-verified-in-this-release">release notes of 1.0.0</a>.</p>
 <h2 dir="auto"><strong>OpenAPI Specification</strong></h2>
 <p dir="auto">The live OpenAPI 3 schema is available at <code class="notranslate">http://localhost:5000/openapi.json</code> with bearer authentication. The schema is the source used by Swagger UI at <code class="notranslate">http://localhost:5000/docs</code>.</p>
 <h2 dir="auto"><strong>Additional Links</strong></h2>
