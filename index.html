@@ -52,29 +52,29 @@ dialog::backdrop{background:#0b213acc}
 #crumb{border:0;margin-bottom:0;padding:0}
 @media(max-width:960px){.catalogue-title{grid-template-columns:minmax(0,1fr) 195px;gap:12px}.catalogue-title .partner,.catalogue-title .partner img{width:195px!important;height:81px!important}}
 @media(max-width:540px){.catalogue-title{grid-template-columns:1fr;gap:14px;padding-block:12px 18px;min-height:0}.catalogue-title .partner{justify-self:start}.catalogue-title .partner img{object-position:left center}}
-.controls{margin:-6px 0 26px;border:1px solid #cbdde7;border-radius:10px;overflow:hidden}
-.tabs{table-layout:fixed;border-collapse:separate;border-spacing:0;font-size:14px}
-.tabs td,.tabs th{min-width:0;text-align:center;padding:10px 6px;border:0;border-left:1px solid #dae5eb;border-top:1px solid #dae5eb;vertical-align:middle;background:white}
-.tabs tr:first-child>*{border-top:none}
-.tabs td[rowspan]{width:26%;border:0;padding:12px}
-.tabs tr:first-child th:nth-child(2){width:16%}
-.tabs th{background:#f2f7fa;color:#173f60;font-weight:650;line-height:1.35}
-.tabs th[scope=row]{background:#fafcfd}
-.tabs a{display:inline-block;font-size:14px;font-weight:600;line-height:1.4;border-radius:6px;border:1px solid #abc9db;padding:8px 18px;text-decoration:none;color:#075d91}
-.tabs td[rowspan] a{padding:10px;width:100%}
-.tabs a:hover,.directory tr:hover td{background:#edf7fb}
-.tabs a[aria-current]{background:#114b76;color:white;border-color:#114b76}
-.planned,.pending{color:#596a77;font-size:14px}
-@media(max-width:640px){
- .tabs,.tabs tbody,.tabs tr{display:block;width:100%}
- .tabs tr{display:grid;grid-template-columns:22% 39% 39%;align-items:stretch}
- .tabs td[rowspan]{grid-column:1/-1;width:100%;padding:8px}
- .tabs td,.tabs th{display:flex;align-items:center;justify-content:center;padding:9px 3px;font-size:13px}
- .tabs tr:first-child th:nth-child(2){width:auto}
- .tabs th[scope=row],.tabs th:nth-child(2){border-left:0}
- .tabs th[scope=col]{border-top:1px solid #dae5eb}
- .tabs a{padding:8px 12px}
- .tabs .planned,.tabs .pending{font-size:13px;line-height:1.4}
+.controls{display:grid;grid-template-columns:24% 1fr;align-items:center;font-size:14px;line-height:1.35;color:#294a63;margin:-9px 0 22px}
+.release-row{display:grid;grid-template-columns:16% 42% 42%;align-items:center}
+.release-row strong{font-weight:600;color:#315470}
+.planned,.pending{color:#596a77;font-size:13px}
+.planned{grid-column:2/-1}
+.release-row .planned:nth-child(2){grid-column:2/-1;text-align:center;padding:0;border:0}
+.tabs a{font-weight:600;color:#075d91}
+.tabs a:focus-visible{outline:2px solid #178578;outline-offset:2px}
+.directory tr:hover td{background:#edf7fb}
+.controls{margin-top:-17px;border-bottom:1px solid #dce5ec;padding:4px 0 7px}
+.description{justify-self:start}
+.release-row{padding:6px 0}
+.release-row>:not(strong){text-align:center;padding-inline:3px}
+.release-row+.release-row{border-top:1px solid #e1e9ee}
+.tabs a{text-decoration:none}
+.tabs a:hover{text-decoration:underline}
+.tabs a[aria-current]{color:#0a555b;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:5px}
+@media(max-width:680px){
+.controls{grid-template-columns:1fr;font-size:13px}
+.description{padding:7px 0 10px}
+.release-row{grid-template-columns:20% 40% 40%}
+
+.release-row a{padding-block:3px}
 }
 .directory table{table-layout:fixed}
 .directory td,.directory th{min-width:0;padding:10px 14px}
@@ -312,36 +312,21 @@ async function listPage(r){
  return root
 }
 async function controls(t,r,k){
- const box=node('div',null,'controls');
- const table=node('table',null,'tabs');
- table.setAttribute('aria-label',cfg.labels.documents);
- const body=table.createTBody(),head=body.insertRow();
- const cover=head.insertCell();
- cover.rowSpan=cfg.releases.length+1;
- const desc=link(cfg.labels.description,route(t));
+ const box=node('div',null,'controls tabs');
+ box.setAttribute('role','group');box.setAttribute('aria-label',cfg.labels.documents);
+ const desc=link(cfg.labels.description,route(t));desc.className='description';
  if(!k)desc.setAttribute('aria-current','page');
- cover.append(desc);
- for(const text of [cfg.labels.release,...Object.values(types)]){
-  const cell=node('th',text);cell.scope='col';head.append(cell)
- }
- const jobs=[];
+ const years=node('div',null,'years');box.append(desc,years);
  for(const release of cfg.releases){
-  const row=body.insertRow(),label=node('th',release.label);
-  label.scope='row';row.append(label);
-  for(const kind of Object.keys(types)){
-   const cell=row.insertCell();
-   if(release.status==='planned'){
-    cell.append(node('span',release.availability,'planned'));
-   }else{
-    jobs.push(action(t,release.year,kind,true).then(el=>{
-     el.setAttribute('aria-label',release.label+' — '+el.getAttribute('aria-label'));
-     cell.append(el)
-    }))
-   }
-  }
+ const row=node('div',null,'release-row');
+ row.append(node('strong',release.label));years.append(row);
+ if(release.status==='planned'){row.append(node('span',release.availability,'planned'));continue}
+ for(const kind of Object.keys(types)){
+ const el=await action(t,release.year,kind,false);
+ el.setAttribute('aria-label',release.label+' — '+el.getAttribute('aria-label'));row.append(el)
  }
- await Promise.all(jobs);
- box.append(table);return box
+ }
+ return box
 }
 async function render(){
  const id=++seq;
