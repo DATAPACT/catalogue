@@ -6,6 +6,8 @@ labels:
   unavailable: Unavailable
   tool: Tool
   view: View
+  release: Release
+  documents: Tool documents
 
 categories:
   - Architecture
@@ -19,6 +21,13 @@ categories:
 releases:
   - year: 2
     name: Second-Year Release
+    label: Year 2
+    status: active
+  - year: 3
+    name: Third-Year Release
+    label: Year 3
+    status: planned
+    availability: Planned Dec 2027
 tools:
 
   - id: generalarchitecture
