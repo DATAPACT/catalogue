@@ -1,107 +1,115 @@
-
+"""Synchronise public docs independently, keeping the previous copy on failure."""
 import base64
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+from tempfile import TemporaryDirectory
+from urllib.parse import quote
 
 import requests
 import yaml
 
-CONFIG_PATH = Path("config/tools.yml")
-OUTPUT_DIR = Path("output")
+CONFIG = Path("config/catalogue.yml")
+OUTPUT = Path("output")
+API = "https://api.github.com"
 
-def load_config():
-    with CONFIG_PATH.open("r", encoding="utf-8") as f:
-        return yaml.safe_load(f)
 
-def github_get_tree(org, repo, path, ref, token):
-    url = f"https://api.github.com/repos/{org}/{repo}/git/trees/{ref}:{path}?recursive=1"
-    headers = {"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"}
-    resp = requests.get(url, headers=headers)
-    if resp.status_code == 404:
-        print(f"[WARN] {org}/{repo}:{path}@{ref} not found")
-        return []
-    resp.raise_for_status()
-    return resp.json().get("tree", [])
+def safe_path(name):
+    p = PurePosixPath(name)
+    if not p.parts or p.is_absolute() or ".." in p.parts or ".git" in p.parts or "\\" in name:
+        raise ValueError(f"Invalid path {name!r}")
+    return p
 
-def github_get_file_content(org, repo, file_sha, token):
-    url = f"https://api.github.com/repos/{org}/{repo}/git/blobs/{file_sha}"
-    headers = {"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"}
-    resp = requests.get(url, headers=headers)
-    resp.raise_for_status()
-    data = resp.json()
-    content = data.get("content", "")
-    encoding = data.get("encoding", "base64")
-    if encoding == "base64":
-        return base64.b64decode(content)
-    return content.encode("utf-8")
 
-def save_file(base_dir, repo, file_path, content_bytes):
-    rel_path = Path(file_path)
-    out_path = base_dir / repo / rel_path
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    with out_path.open("wb") as f:
-        f.write(content_bytes)
-    print(f"[OK] Saved {out_path}")
+def get_json(session, url):
+    response = session.get(url, timeout=60)
+    response.raise_for_status()
+    return response.json()
 
-    # Generate README.html using the CURRENT README.md content from private repo
-    if rel_path.name.lower() == "readme.md":
-        print(f"[INFO] Rendering {repo}/{file_path} -> README.html...")
-        token = os.environ["GITHUB_PAT"]
-        org = os.environ["GITHUB_ORG"]
-        
+
+def collect(session, org, tool):
+    repo = tool["repo"]
+    if len(safe_path(repo).parts) != 1:
+        raise ValueError("Invalid repository name")
+    root = safe_path(tool["docs_root"])
+    url = f"{API}/repos/{org}/{repo}/git"
+    ref = quote(tool["branch"], safe="")
+    data = get_json(session, f"{url}/trees/{ref}:{quote(str(root))}?recursive=1")
+    if data.get("truncated", True):
+        raise ValueError("Incomplete documentation tree")
+    blobs = {}
+    for item in data["tree"]:
+        if item["type"] == "tree":
+            continue
+        if item["type"] != "blob" or item["mode"] == "120000":
+            raise ValueError(f"Unsupported entry: {item['path']}")
+        blobs[safe_path(item["path"])] = item
+    description = safe_path(tool["description"])
+    if description not in blobs:
+        raise ValueError(f"Missing mandatory description {description}")
+    dest = OUTPUT / repo
+    with TemporaryDirectory(dir=OUTPUT) as temp:
+        stage = Path(temp) / "new"
+        for path, item in blobs.items():
+            blob = get_json(session, f"{url}/blobs/{item['sha']}")
+            if blob.get("encoding") != "base64":
+                raise ValueError(f"Unsupported encoding for {path}")
+            content = base64.b64decode(blob["content"].replace("\n", ""), validate=True)
+            if len(content) != item["size"]:
+                raise ValueError(f"Incomplete download of {path}")
+            target = stage / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(content)
+        markdown = (stage / description).read_text(encoding="utf-8-sig")
+        if not markdown.strip():
+            raise ValueError("Empty mandatory description")
+        for year, mapping in tool.get("releases", {}).items():
+            for kind in ("summary", "technical"):
+                name = safe_path(mapping[kind])
+                if name not in blobs or not (stage / name).read_text(encoding="utf-8-sig").strip():
+                    print(f"::warning::{repo} year {year} {kind} pending: {name}")
+
+        # Temporary compatibility for the original index.html during preview.
+        if PurePosixPath("README.html") not in blobs:
+            response = session.post(f"{API}/markdown", timeout=60, json={
+                "text": markdown, "mode": "gfm", "context": f"{org}/{repo}"})
+            response.raise_for_status()
+            if not response.content.strip():
+                raise ValueError("Empty legacy HTML")
+            (stage / "README.html").write_bytes(response.content)
+
+        # No partial downloads reach the published directory.
+        previous = Path(temp) / "previous"
+        if dest.exists():
+            dest.rename(previous)
         try:
-            md_text = content_bytes.decode("utf-8")
-            url = "https://api.github.com/markdown"
-            headers = {
-                "Authorization": f"Bearer {token}",
-                "Accept": "application/vnd.github+json"
-            }
-            data = {
-                "text": md_text,
-                "mode": "gfm",
-                "context": f"{org}/{repo}"
-            }
-            
-            resp = requests.post(url, headers=headers, json=data)
-            if resp.status_code == 200:
-                html_content = resp.content
-                html_path = out_path.with_suffix(".html")
-                with html_path.open("wb") as f:
-                    f.write(html_content)
-                print(f"[OK] Saved {html_path}")
-            else:
-                print(f"[WARN] HTML render failed: {resp.status_code} - {resp.text}")
-        except Exception as e:
-            print(f"[WARN] HTML render error: {e}")
+            stage.rename(dest)
+        except OSError:
+            if previous.exists():
+                previous.rename(dest)
+            raise
+    print(f"{repo}: synchronised {len(blobs)} source files")
+
 
 def main():
-    token = os.environ["GITHUB_PAT"]
-    org = os.environ["GITHUB_ORG"]
-    
-    cfg = load_config()
-    tools = cfg.get("tools", [])
-    print(f"[CRITICAL DEBUG] FULL TOOLS LIST ({len(tools)}): {[t['repo'] for t in tools]}")
-    
-    OUTPUT_DIR.mkdir(exist_ok=True)
-    
-    for tool in tools:
-        repo = tool["repo"]
-        branch = tool.get("branch", "main")
-        docs_root = tool.get("docs_root", "")
-        
-        if docs_root:
-            print(f"\n=== Fetching {org}/{repo}/{docs_root}@{branch} ===")
-            tree_items = github_get_tree(org, repo, docs_root, branch, token)
+    config = yaml.safe_load(CONFIG.read_text(encoding="utf-8"))
+    OUTPUT.mkdir(exist_ok=True)
+    failed = []
+    with requests.Session() as session:
+        session.headers.update({"Authorization": "Bearer " + os.environ["GITHUB_PAT"],
+                                "Accept": "application/vnd.github+json"})
+        for tool in config["tools"]:
+            try:
+                collect(session, os.environ["GITHUB_ORG"], tool)
+            except Exception as exc:
+                failed.append(tool["repo"])
+                print(f"::error::{tool['repo']}: {exc}. Previous copy retained.")
+    if os.environ.get("GITHUB_OUTPUT"):
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as outputs:
+            print("completed=true", file=outputs)
+    if failed:
+        raise SystemExit("Failed sources: " + ", ".join(failed))
 
-            print(f"[DEBUG] {org}/{repo}/{docs_root}@{branch}: {len(tree_items)} items")
-            if not tree_items:
-                print(f"[DEBUG] EMPTY - check https://github.com/{org}/{repo}/tree/{branch}/{docs_root}")
-            
-            for item in tree_items:
-                if item["type"] == "blob":
-                    content = github_get_file_content(org, repo, item["sha"], token)
-                    if content:
-                        save_file(OUTPUT_DIR, repo, item["path"], content)
 
 if __name__ == "__main__":
     main()
+

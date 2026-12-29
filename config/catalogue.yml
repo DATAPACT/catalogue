@@ -1,0 +1,369 @@
+categories:
+  - Architecture
+  - Releases
+  - PipelineR
+  - PolicyR
+  - TrustR
+  - GreenR
+  - AssessR
+  - ApplyR
+releases:
+  - year: 2
+    name: Second-Year Release
+tools:
+
+  - id: generalarchitecture
+    repo: GeneralArchitecture
+    name: General Architecture
+    category: Architecture
+    branch: main
+    docs_root: docs
+    description: README.md
+
+  - id: inlumen
+    repo: inLUMEN
+    name: inLumen
+    category: PipelineR
+    branch: main
+    docs_root: docs
+    description: README.md
+    releases:
+      '2':
+        summary: 2nd Year Release Summary.md
+        technical: 2nd Year Technical Release.md
+
+  - id: kubepipe
+    repo: KubePipe
+    name: KubePipe
+    category: PipelineR
+    branch: main
+    docs_root: docs
+    description: README.md
+    releases:
+      '2':
+        summary: 2nd Year Release Summary.md
+        technical: 2nd Year Technical Release.md
+
+  - id: simpipe
+    repo: SIMPIPE
+    name: SIM-PIPE
+    category: PipelineR
+    branch: main
+    docs_root: docs
+    description: README.md
+    releases:
+      '2':
+        summary: 2nd Year Release Summary.md
+        technical: 2nd Year Technical Release.md
+
+  - id: semt-x
+    repo: SEMT-X
+    name: SEMT-X
+    category: PipelineR
+    branch: main
+    docs_root: docs
+    description: README.md
+    releases:
+      '2':
+        summary: 2nd Year Release Summary.md
+        technical: 2nd Year Technical Release.md
+
+  - id: counter-pseudonymization-tool
+    repo: counteR-pseudonymization-tool
+    name: counteR
+    category: PipelineR
+    branch: main
+    docs_root: docs
+    description: README.md
+    releases:
+      '2':
+        summary: 2nd Year Release Summary.md
+        technical: 2nd Year Technical Release.md
+
+  - id: policyeditor
+    repo: PolicyEditor-DataPACT-Documentation
+    name: Policy Editor
+    category: PolicyR
+    branch: main
+    docs_root: docs
+    description: README.md
+    releases:
+      '2':
+        summary: 2nd Year Release Summary.md
+        technical: 2nd Year Technical Release.md
+
+  - id: policyengine
+    repo: PolicyEngine-DataPACT-documentation
+    name: PolicyEngine
+    category: PolicyR
+    branch: main
+    docs_root: docs
+    description: README.md
+    releases:
+      '2':
+        summary: 2nd Year Release Summary.md
+        technical: 2nd Year Technical Release.md
+
+  - id: consent-manager
+    repo: Consent-Manager-DataPACT-documentation
+    name: Consent Manager
+    category: PolicyR
+    branch: main
+    docs_root: docs
+    description: README.md
+    releases:
+      '2':
+        summary: 2nd Year Release Summary.md
+        technical: 2nd Year Technical Release.md
+
+  - id: negotiationmanager
+    repo: NegotiationManager-DataPACT-Documentation
+    name: Negotiation tool
+    category: PolicyR
+    branch: main
+    docs_root: docs
+    description: README.md
+    releases:
+      '2':
+        summary: 2nd Year Release Summary.md
+        technical: 2nd Year Technical Release.md
+
+  - id: ontology_service
+    repo: OntologyService-DataPACT-Documentation
+    name: Ontology Service
+    category: PolicyR
+    branch: main
+    docs_root: docs
+    description: README.md
+    releases:
+      '2':
+        summary: 2nd Year Release Summary.md
+        technical: 2nd Year Technical Release.md
+
+  - id: contractservice
+    repo: ContractService-DataPACT-Documentation
+    name: Contract Service
+    category: PolicyR
+    branch: main
+    docs_root: docs
+    description: README.md
+    releases:
+      '2':
+        summary: 2nd Year Release Summary.md
+        technical: 2nd Year Technical Release.md
+
+  - id: repulink
+    repo: RepuLink-DataPACT-Documentation
+    name: RepuLink
+    category: TrustR
+    branch: main
+    docs_root: docs
+    description: README.md
+    releases:
+      '2':
+        summary: 2nd Year Release Summary.md
+        technical: 2nd Year Technical Release.md
+
+  - id: compresso
+    repo: compresso
+    name: Compresso
+    category: TrustR
+    branch: main
+    docs_root: docs
+    description: README.md
+    releases:
+      '2':
+        summary: 2nd_Year_Release_Summary.md
+        technical: 2nd_Year_Technical_Release.md
+
+  - id: fel
+    repo: FEL
+    name: FEL
+    category: TrustR
+    branch: main
+    docs_root: docs
+    description: README.md
+    releases:
+      '2':
+        summary: 2nd Year Release Summary.md
+        technical: 2nd Year Technical Release.md
+
+  - id: itaca_datapact
+    repo: ITACA_DATAPACT
+    name: ITACA
+    category: TrustR
+    branch: main
+    docs_root: docs
+    description: README.md
+    releases:
+      '2':
+        summary: 2nd Year Release Summary.md
+        technical: 2nd Year Technical Release.md
+
+  - id: guardrails
+    repo: Guardrails
+    name: Guardrails
+    category: TrustR
+    branch: main
+    docs_root: docs
+    description: README.md
+    releases:
+      '2':
+        summary: 2nd Year Release Summary.md
+        technical: 2nd Year Technical Release.md
+
+  - id: dave
+    repo: DAVE
+    name: DAVE
+    category: TrustR
+    branch: main
+    docs_root: docs
+    description: README.md
+    releases:
+      '2':
+        summary: 2nd Year Release Summary.md
+        technical: 2nd Year Technical Release.md
+
+  - id: carbontracker
+    repo: Carbontracker-DataPACT-Documentation
+    name: CarbonTracker
+    category: GreenR
+    branch: main
+    docs_root: docs
+    description: README.md
+    releases:
+      '2':
+        summary: 2nd Year Release Summary.md
+        technical: 2nd Year Technical Release.md
+
+  - id: llac
+    repo: LLAC
+    name: LLAC
+    category: AssessR
+    branch: main
+    docs_root: docs
+    description: README.md
+    releases:
+      '2':
+        summary: 2nd Year Release Summary.md
+        technical: 2nd Year Technical Release.md
+
+  - id: ailegalassistant
+    repo: AILegalAssistant
+    name: AILegalAssistant
+    category: AssessR
+    branch: main
+    docs_root: docs
+    description: README.md
+    releases:
+      '2':
+        summary: 2nd Year Release Summary.md
+        technical: 2nd Year Technical Release.md
+
+  - id: lexalign
+    repo: LexAlign
+    name: LexAlign
+    category: AssessR
+    branch: main
+    docs_root: docs
+    description: README.md
+    releases:
+      '2':
+        summary: 2nd Year Release Summary.md
+        technical: 2nd Year Technical Release.md
+
+  - id: dpia-support
+    repo: DPIA-Support
+    name: DPIA Support
+    category: AssessR
+    branch: main
+    docs_root: docs
+    description: README.md
+    releases:
+      '2':
+        summary: 2nd Year Release Summary.md
+        technical: 2nd Year Technical Release.md
+
+  - id: certification-result-manager
+    repo: Certification-Result-manager
+    name: Certification Result manager
+    category: AssessR
+    branch: main
+    docs_root: docs
+    description: README.md
+    releases:
+      '2':
+        summary: 2nd Year Release Summary.md
+        technical: 2nd Year Technical Release.md
+
+  - id: lion_linker
+    repo: lion_linker
+    name: LionLinker
+    category: ApplyR
+    branch: main
+    docs_root: docs
+    description: README.md
+    releases:
+      '2':
+        summary: 2nd Year Release Summary.md
+        technical: 2nd Year Technical Release.md
+
+  - id: crocodile
+    repo: crocodile
+    name: Crocodile
+    category: ApplyR
+    branch: main
+    docs_root: docs
+    description: README.md
+    releases:
+      '2':
+        summary: 2nd Year Release Summary.md
+        technical: 2nd Year Technical Release.md
+
+  - id: alligator
+    repo: alligator
+    name: Alligator
+    category: ApplyR
+    branch: main
+    docs_root: docs
+    description: README.md
+    releases:
+      '2':
+        summary: 2nd_Year_Release_Summary.md
+        technical: 2nd_Year_Technical_Release.md
+
+  - id: speftr
+    repo: speftr
+    name: speftr
+    category: ApplyR
+    branch: main
+    docs_root: docs
+    description: README.md
+    releases:
+      '2':
+        summary: 2nd Year Release Summary.md
+        technical: 2nd Year Technical Release.md
+
+  - id: wikifier
+    repo: Wikifier
+    name: Wikifier
+    category: ApplyR
+    branch: main
+    docs_root: docs
+    description: README.md
+    releases:
+      '2':
+        summary: 2nd Year Release Summary.md
+        technical: 2nd Year Technical Release.md
+
+  - id: toolbox-ui
+    repo: toolbox-ui
+    name: Toolbox-ui
+    category: ApplyR
+    branch: main
+    docs_root: docs
+    description: README.md
+    releases:
+      '2':
+        summary: 2nd Year Release Summary.md
+        technical: 2nd Year Technical Release.md

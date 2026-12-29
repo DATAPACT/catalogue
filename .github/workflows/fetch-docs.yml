@@ -1,38 +1,43 @@
 name: Fetch Docs Folders
 on:
-  workflow_dispatch:        # Manual button (keep this)
+  workflow_dispatch:
   schedule:
-    - cron: "0 2 * * 1"    # 2AM UTC daily
+    - cron: "0 2 * * *"  # Daily at 02:00 UTC
+
+permissions:
+  contents: write
+
+concurrency:
+  group: catalogue-docs-sync
+  cancel-in-progress: false
 
 jobs:
   fetch:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      
-      - name: Install dependencies
-        run: pip install requests pyyaml
-      
-      - name: Fetch docs
+      - run: pip install requests pyyaml
+      - name: Fetch documentation
+        id: collect
         env:
           GITHUB_PAT: ${{ secrets.ORG_READ_PAT }}
           GITHUB_ORG: datapact
         run: python scripts/fetch_docs_folders.py
-      
-      - name: Commit output to repo
+      - name: Commit completed sources
+        if: ${{ !cancelled() && steps.collect.outputs.completed == 'true' }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add output/
-          git commit -m "Update fetched docs" || echo "No changes"
-          git push
-      
-      - name: Upload artifact too
-        uses: actions/upload-artifact@v4
+          git add -A -- output/
+          if ! git diff --cached --quiet; then
+            git commit -m "Update fetched docs"
+            git push
+          fi
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && steps.collect.outputs.completed == 'true' }}
         with:
           name: fetched-docs
           path: output/
