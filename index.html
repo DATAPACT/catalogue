@@ -84,6 +84,24 @@ dialog::backdrop{background:#0b213acc}
 .directory td:first-child a{color:#193d60;text-decoration:none}
 .directory td:first-child a:hover{text-decoration:underline}
 @media(max-width:600px){.directory td,.directory th{padding:9px 5px;font-size:13px}.directory th:first-child{width:36%}.directory .pending{font-size:12px}.catalogue-title h1{font-size:1.46rem}}
+
+.overview h1{margin:12px 0 0;padding-bottom:15px;border-bottom:1px solid #dce5ec}
+.overview p{margin:0 0 14px}
+.overview a{font-size:.94rem;font-weight:600;text-decoration:none}
+.overview a:hover{text-decoration:underline}
+.overview .intro,.overview .more{display:grid;grid-template-columns:3fr 2fr;gap:32px;align-items:center;padding:24px 0}
+.overview .intro img{width:100%;border-radius:5px}
+.overview .architecture{border-block:1px solid #dce5ec;padding:24px 0 20px}
+.overview h2,.overview h3{margin:0 0 10px;padding:0;border:none}
+.overview figure{margin:22px auto 0;width:75%;text-align:center}
+.overview figure img{display:block;width:100%;max-height:none}
+.overview figcaption{font-size:13px;color:#516b81;margin-top:10px}
+.overview .more{grid-template-columns:1fr 1fr;gap:36px;align-items:stretch}
+.overview .more section{display:flex;flex-direction:column}
+.overview .more a{margin-top:auto}
+.overview img:focus-visible{outline:2px solid #14757a;outline-offset:3px}
+@media(max-width:980px){.overview figure{width:95%}.overview .intro,.overview .more{gap:20px}}
+@media(max-width:600px),(min-width:761px) and (max-width:860px){.overview .intro,.overview .more{grid-template-columns:1fr}.overview .intro img{width:min(100%,340px);justify-self:center}.overview figure{width:100%}.overview .more{gap:24px}}
 </style>
 <header><button aria-expanded="false">☰ Tools</button>DataPACT Catalogue</header>
 <aside><a href="#home"><img alt="DataPACT"></a><nav></nav></aside>
@@ -371,6 +389,7 @@ function markup(source,t,file){
  for(const el of frag.querySelectorAll('img[src],a[href]')){
  const img=el.tagName==='IMG',key=img?'src':'href',raw=el.getAttribute(key).trim();
  if(img && (el.closest('.tool-header')||/logo/i.test(el.alt+' '+raw)||(!t&&raw.includes('Logo'))))el.classList.add('logo');
+ if(!t&&raw.startsWith('#/'))continue;
  if(raw.startsWith('#')){el.onclick=e=>{e.preventDefault();const name=decodeURIComponent(raw.slice(1));Array.from(article.querySelectorAll('[id]')).find(x=>x.id===name)?.scrollIntoView()};continue}
  if(img&&files?.[raw])el.src=files[raw];
  if(!/^(?:[a-z]+:|\/\/)/i.test(raw)){
@@ -385,6 +404,10 @@ function markup(source,t,file){
  if(img&&!el.closest('a'))el.onclick=()=>{const big=q('dialog img');big.src=el.src;big.alt=el.alt;big.className='';modal.showModal()}
  }
  for(const h of frag.querySelectorAll('h1,h2,h3,h4'))if(!h.id)h.id=h.textContent.trim().toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu,'').replace(/\s/g,'-');
+ if(!t)for(const img of frag.querySelectorAll('.overview img')){
+ img.tabIndex=0;img.setAttribute('role','button');img.setAttribute('aria-haspopup','dialog');
+ img.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();img.click()}}
+ }
  return frag
 }
 async function start(){
