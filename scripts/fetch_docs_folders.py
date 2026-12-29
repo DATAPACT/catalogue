@@ -68,15 +68,6 @@ def collect(session, org, tool):
                 if name not in blobs or not (stage / name).read_text(encoding="utf-8-sig").strip():
                     print(f"::warning::{repo} year {year} {kind} pending: {name}")
 
-        # Temporary compatibility for the original index.html during preview.
-        if PurePosixPath("README.html") not in blobs:
-            response = session.post(f"{API}/markdown", timeout=60, json={
-                "text": markdown, "mode": "gfm", "context": f"{org}/{repo}"})
-            response.raise_for_status()
-            if not response.content.strip():
-                raise ValueError("Empty legacy HTML")
-            (stage / "README.html").write_bytes(response.content)
-
         # No partial downloads reach the published directory.
         previous = Path(temp) / "previous"
         if dest.exists():
