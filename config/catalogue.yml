@@ -1,3 +1,12 @@
+labels:
+  description: Tool Description
+  summary: Release Summary
+  technical: Technical Release
+  pending: Pending
+  unavailable: Unavailable
+  tool: Tool
+  view: View
+
 categories:
   - Architecture
   - Releases

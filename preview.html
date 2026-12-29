@@ -234,7 +234,7 @@ function normalizeHeader(frag,t){
  frag.prepend(row)
 }
 let cfg;
-const types={summary:'Release Summary',technical:'Technical Release'};
+let types;
 const route=(t,y,k)=>'#/'+t.id+(k?'/releases/'+y+'/'+k:'');
 const directory=y=>'#/releases/'+y;
 function pathFor(t,file){return 'output/'+t.repo+'/'+file}
@@ -261,20 +261,21 @@ function link(text,href){
  return a
 }
 async function statusFor(t,y,k){
- try{return (await documentText(t,t.releases?.[y]?.[k]))?.trim()?'Ready':'Pending'}
- catch{return 'Unavailable'}
+ try{return (await documentText(t,t.releases?.[y]?.[k]))?.trim()?'ready':'pending'}
+ catch{return 'unavailable'}
 }
 async function action(t,y,k,short=false){
  const state=await statusFor(t,y,k);
- const el=state==='Ready'?link(short?'View ↗':types[k],route(t,y,k)):node('span',short?state:types[k]+' · '+state,'pending');
- el.setAttribute('aria-label',t.name+' — '+types[k]+(state==='Ready'?'':' '+state));
+ const status=cfg.labels[state];
+ const el=state==='ready'?link(short?cfg.labels.view+' ↗':types[k],route(t,y,k)):node('span',short?status:types[k]+' · '+status,'pending');
+ el.setAttribute('aria-label',t.name+' — '+types[k]+(state==='ready'?'':' '+status));
  return el
 }
 async function listPage(r){
  const root=node('div',null,'directory'),y=r.year;
  root.append(node('h1',r.name));
  const table=node('table'),head=table.createTHead().insertRow();
- for(const h of ['Tool',...Object.values(types)])head.append(node('th',h));
+ for(const h of [cfg.labels.tool,...Object.values(types)])head.append(node('th',h));
  let jobs=[];
  for(const category of cfg.categories){
   const group=tools.filter(t=>t.category===category&&t.category!=='Architecture');
@@ -296,19 +297,17 @@ async function listPage(r){
 }
 async function controls(t,r,k){
  const box=node('div',null,'controls');
- const label=node('div',null,'release-label');
- label.append(link(r.name+' directory',directory(r.year)));
  if(cfg.releases.length>1){
   const select=node('select');select.setAttribute('aria-label','Release year');
   for(const year of cfg.releases)select.add(new Option(year.name,year.year,false,year.year===r.year));
   select.onchange=()=>location.hash=k?route(t,select.value,k):route(t)+'?year='+select.value;
-  label.append(select)
+  select.className='release-label';box.append(select)
  }
  const tabs=node('div',null,'tabs');
- const desc=link('Tool Description',route(t)+(cfg.releases.length>1?'?year='+r.year:''));
+ const desc=link(cfg.labels.description,route(t)+(cfg.releases.length>1?'?year='+r.year:''));
  if(!k)desc.setAttribute('aria-current','page');
  tabs.append(desc,...await Promise.all(Object.keys(types).map(type=>action(t,r.year,type))));
- box.append(label,tabs);return box
+ box.append(tabs);return box
 }
 async function render(){
  const id=++seq;
@@ -323,7 +322,7 @@ async function render(){
  const active=isList?directory(r.year):t?route(t):'#home';
  for(const a of document.querySelectorAll('nav a'))if(a.hash===active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');
  q('#crumb').textContent='Tools catalogue  /  '+(isList?'Releases':t?t.category:'Overview');
- document.title=[k&&types[k],(k||isList)&&r.name,t?.name,'DataPACT'].filter(Boolean).join(' · ');
+ document.title=[k?types[k]:t?.releases&&cfg.labels.description,(k||isList)&&r.name,t?.name,'DataPACT'].filter(Boolean).join(' · ');
  if(isList){
   const list=await listPage(r);if(id===seq)article.replaceChildren(list);return
  }
@@ -337,7 +336,7 @@ async function render(){
   title.after(bar);
   if(k){
    const file=t.releases?.[r.year]?.[k],state=await statusFor(t,r.year,k);
-   const content=state==='Ready'?markup(await documentText(t,file),t,file):node('p',types[k]+' · '+state);
+   const content=state==='ready'?markup(await documentText(t,file),t,file):node('p',types[k]+' · '+cfg.labels[state]);
    frag.replaceChildren(title,bar,content)
   }
  }
@@ -372,6 +371,8 @@ function markup(source,t,file){
 async function start(){
  q('aside img').src=asset('images/DataPACTLogo.png');
  cfg=jsyaml.load(await read('config/catalogue.yml'));tools=cfg.tools;
+ const {summary,technical}=cfg.labels;
+ types={summary,technical};
  const nav=q('nav');
  function add(tag,title,repo){let el=document.createElement(tag);el.textContent=title;if(repo){el.href='#'+repo;el.onclick=()=>{expand(false);window.scrollTo(0,0)}}nav.append(el)}
  add('a','Overview','home');
