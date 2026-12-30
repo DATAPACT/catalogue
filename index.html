@@ -325,8 +325,7 @@ async function listPage(r){
   }
  }
  await Promise.all(jobs);
- const ready=table.querySelectorAll('td:nth-child(n+2) a').length;
- root.append(node('p',ready+' of '+jobs.length+' documents available across '+jobs.length/2+' tools.'),table);
+ root.append(table);
  return root
 }
 async function controls(t,r,k){
