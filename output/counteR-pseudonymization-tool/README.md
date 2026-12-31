@@ -167,7 +167,7 @@ vault status
 vault auth enable userpass
 
 # Write the user with the correct policy name
-vault write auth/userpass/users/admin password="Admin123!" policies="transit-encdec"
+vault write auth/userpass/users/admin password="<your-dev-password>" policies="transit-encdec"
 
 # Enable the transit secrets engine
 vault secrets enable transit
@@ -195,5 +195,5 @@ This will configure the vault correctly. Afterwards, update application.yaml con
     authentication:
       userpass:
         username: admin
-        password: Admin123!
+        password: <your-dev-password>
 ```
